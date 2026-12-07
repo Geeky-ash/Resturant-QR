@@ -43,6 +43,10 @@ npm run dev
 
 ### Production
 
+**Free hosting:** [deploy/ORACLE.md](deploy/ORACLE.md) walks through putting it online for ₹0 on an Oracle Cloud Always Free server with a DuckDNS address and HTTPS. `deploy/setup.sh` does the server setup and `deploy/update.sh` installs new versions.
+
+To run it on any other server:
+
 ```bash
 npm run build
 STAFF_PIN=<your pin> PUBLIC_URL=https://your-domain.com npm start
@@ -55,6 +59,7 @@ One Node process serves the pages, the API, uploads and the live updates on `POR
 | `STAFF_PIN` | `1234` | PIN for the kitchen and admin screens. **Change it.** |
 | `PUBLIC_URL` | `http://<this machine's LAN IP>:<port>` | The address printed into QR codes. Set it to your real domain before printing. |
 | `PORT` | `3000` | Port for the server. |
+| `HOST` | `0.0.0.0` | Address to listen on. Use `127.0.0.1` behind a reverse proxy on the same machine. |
 | `DATA_DIR` | `./data` | Where `db.json` and uploaded photos are stored. Use a persistent disk when deploying. |
 
 `npm run reset-data` moves the saved menu, tables and orders to a backup file and starts again from the Vinanti menu on the next start. `npm run typecheck` checks the TypeScript.

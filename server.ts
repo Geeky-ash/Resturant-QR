@@ -9,6 +9,8 @@ import { getDb, flush, tableByToken, UPLOAD_DIR } from './server/store';
 
 const dev = process.env.npm_lifecycle_event === 'dev';
 const port = Number(process.env.PORT) || 3000;
+// On a server behind Caddy or nginx set HOST=127.0.0.1 so only the proxy can reach the app.
+const host = process.env.HOST || '0.0.0.0';
 
 async function main() {
   const nextApp = next({ dev, hostname: 'localhost', port });
@@ -18,6 +20,9 @@ async function main() {
 
   const app = express();
   app.disable('x-powered-by');
+  // Behind a reverse proxy on the same machine, take the guest's address from X-Forwarded-For,
+  // so the login rate limit counts each device separately instead of lumping everyone together.
+  app.set('trust proxy', 'loopback');
   const server = http.createServer(app);
   // Leave upgrade requests that aren't ours (Next's dev reload socket) alone.
   const io = new Server(server, { destroyUpgrade: false });
@@ -35,7 +40,7 @@ async function main() {
     });
   });
 
-  server.listen(port, '0.0.0.0', () => {
+  server.listen(port, host, () => {
     const base = publicBase(port);
     const pin = process.env.STAFF_PIN ? 'from STAFF_PIN' : `${STAFF_PIN}, set STAFF_PIN before going live`;
     console.log(`\n  Vinanti ordering ${dev ? '(dev)' : ''} on http://localhost:${port}`);
