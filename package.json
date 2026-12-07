@@ -2,32 +2,37 @@
   "name": "resturant-qr",
   "version": "1.0.0",
   "private": true,
-  "description": "QR table ordering: customers scan a table QR, order from their phone, orders land live on the kitchen board and admin.",
+  "description": "QR table ordering for Vinanti Restaurant & Bar, Panjim: guests order from their phone, tickets land live on the kitchen board.",
   "type": "module",
   "scripts": {
-    "dev": "concurrently -k -n api,web -c yellow,cyan \"node --watch server/index.js\" \"vite\"",
-    "build": "vite build",
-    "start": "node server/index.js",
-    "reset-data": "node server/reset.js"
+    "dev": "tsx server.ts",
+    "build": "next build",
+    "start": "tsx server.ts",
+    "reset-data": "tsx server/reset.ts",
+    "typecheck": "tsc --noEmit"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=20.9"
   },
   "dependencies": {
+    "@fontsource-variable/figtree": "^5.3.1",
+    "@fontsource/gloock": "^5.3.1",
     "express": "^5.3.0",
+    "next": "^16.5.1",
     "qrcode": "^1.5.4",
-    "socket.io": "^4.8.4"
-  },
-  "devDependencies": {
-    "@fontsource-variable/fraunces": "^5.3.1",
-    "@fontsource-variable/inter-tight": "^5.3.1",
-    "@fontsource-variable/jetbrains-mono": "^5.3.1",
-    "@vitejs/plugin-react": "^6.3.1",
-    "concurrently": "^10.1.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-router-dom": "^7.18.7",
+    "sharp": "^0.35.6",
+    "socket.io": "^4.8.4",
     "socket.io-client": "^4.8.4",
-    "vite": "^8.4.1"
+    "tsx": "^4.23.15"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.6.11",
+    "@types/qrcode": "^1.5.6",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "typescript": "^5.9.3"
   }
 }

@@ -1,0 +1,555 @@
+'use client';
+
+import Link from 'next/link';
+import { useEffect, useRef, useState } from 'react';
+import { api, clockTime, connect, money, pad, STATUS_LABEL } from '@/lib/client';
+import type { Item, MenuPayload, Order, OrderStatus, Restaurant, Table } from '@/lib/types';
+import { DietMark, DishPhoto, Icon, Sheet, SheetHead, StaffGate, logout } from '@/components/ui';
+
+type Boot = MenuPayload & { tables: Table[]; orders: Order[]; publicBase: string };
+type Run = (fn: () => Promise<unknown>) => Promise<boolean>;
+
+const TABS = ['Orders', 'Menu', 'Tables & QR', 'Settings'] as const;
+type Tab = (typeof TABS)[number];
+
+export default function AdminPage() {
+  return (
+    <StaffGate title="Vinanti admin">
+      <Dashboard />
+    </StaffGate>
+  );
+}
+
+function Dashboard() {
+  const [tab, setTab] = useState<Tab>('Orders');
+  const [data, setData] = useState<Boot | null>(null);
+  const [error, setError] = useState('');
+
+  const load = () =>
+    api<Boot>('/api/staff/bootstrap', { auth: true })
+      .then(setData)
+      .catch((e) => setError(e.message));
+
+  useEffect(() => {
+    load();
+    const socket = connect({ asStaff: true });
+    const upsert = (o: Order) => setData((d) => d && { ...d, orders: [...d.orders.filter((x) => x.id !== o.id), o] });
+    socket.on('order:new', upsert);
+    socket.on('order:update', upsert);
+    return () => {
+      socket.disconnect();
+    };
+  }, []);
+
+  if (!data) {
+    return <main className="admin a-shell">{error ? <p className="error">{error}</p> : <div className="loader" role="status" aria-label="Loading" />}</main>;
+  }
+
+  const cur = data.restaurant.currency;
+  const run: Run = async (fn) => {
+    setError('');
+    try {
+      await fn();
+      await load();
+      return true;
+    } catch (e) {
+      setError((e as Error).message);
+      return false;
+    }
+  };
+
+  return (
+    <div className="admin a-shell">
+      <header className="a-head">
+        <h1>{data.restaurant.name}</h1>
+        <nav className="a-tabs" role="tablist" aria-label="Admin sections">
+          {TABS.map((t) => (
+            <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? 'active' : ''} onClick={() => setTab(t)}>
+              {t}
+            </button>
+          ))}
+        </nav>
+        <div className="a-head-actions">
+          <Link className="btn-ghost sm" href="/kitchen">
+            Kitchen board
+          </Link>
+          <button className="btn-ghost sm" onClick={logout}>
+            <Icon name="lock" size={17} /> Lock
+          </button>
+        </div>
+      </header>
+
+      {error && (
+        <p className="error banner" role="alert">
+          {error}
+        </p>
+      )}
+
+      {tab === 'Orders' && <Orders orders={data.orders} cur={cur} run={run} />}
+      {tab === 'Menu' && <MenuEditor data={data} cur={cur} run={run} />}
+      {tab === 'Tables & QR' && <Tables data={data} run={run} />}
+      {tab === 'Settings' && <Settings restaurant={data.restaurant} run={run} />}
+    </div>
+  );
+}
+
+// ---------------- Orders ----------------
+
+const OPEN: OrderStatus[] = ['new', 'preparing', 'ready'];
+
+function Orders({ orders, cur, run }: { orders: Order[]; cur: string; run: Run }) {
+  const [filter, setFilter] = useState<'open' | 'done' | 'all'>('open');
+  const sorted = [...orders].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+  const today = new Date().toDateString();
+  const todays = orders.filter((o) => new Date(o.createdAt).toDateString() === today && o.status !== 'cancelled');
+  const revenue = todays.reduce((s, o) => s + o.total, 0);
+  const shown = sorted.filter((o) => (filter === 'open' ? OPEN.includes(o.status) : filter === 'done' ? !OPEN.includes(o.status) : true));
+
+  const setStatus = (o: Order, status: string) =>
+    run(() => api(`/api/staff/orders/${o.id}`, { method: 'PATCH', body: { status }, auth: true }));
+
+  return (
+    <section className="a-section">
+      <div className="a-stats">
+        <Stat label="Orders today" value={todays.length} />
+        <Stat label="Revenue today" value={money(revenue, cur)} />
+        <Stat label="Open now" value={orders.filter((o) => OPEN.includes(o.status)).length} />
+        <Stat label="Average order" value={todays.length ? money(Math.round(revenue / todays.length), cur) : '—'} />
+      </div>
+
+      <div className="seg" role="radiogroup" aria-label="Filter orders">
+        {(
+          [
+            ['open', 'Open'],
+            ['done', 'Closed'],
+            ['all', 'All'],
+          ] as const
+        ).map(([k, label]) => (
+          <button key={k} role="radio" aria-checked={filter === k} className={filter === k ? 'active' : ''} onClick={() => setFilter(k)}>
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {shown.length === 0 ? (
+        <p className="a-empty">No {filter === 'open' ? 'open ' : ''}orders yet. Open a table from “Tables & QR” to place a test order.</p>
+      ) : (
+        <div className="a-table-wrap">
+          <table className="a-table">
+            <thead>
+              <tr>
+                <th>No.</th>
+                <th>Table</th>
+                <th>Items</th>
+                <th>Placed</th>
+                <th className="num">Total</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {shown.map((o) => (
+                <tr key={o.id}>
+                  <td>#{pad(o.number)}</td>
+                  <td>{o.tableName}</td>
+                  <td className="a-items">
+                    {o.lines.map((l) => `${l.qty}× ${l.name}`).join(', ')}
+                    {o.note && <span className="a-note">“{o.note}”</span>}
+                  </td>
+                  <td className="muted">{clockTime(o.createdAt)}</td>
+                  <td className="num">{money(o.total, cur)}</td>
+                  <td>
+                    <select
+                      className={`status-select s-${o.status}`}
+                      value={o.status}
+                      onChange={(e) => setStatus(o, e.target.value)}
+                      aria-label={`Status of order ${o.number}`}
+                    >
+                      {Object.entries(STATUS_LABEL).map(([k, v]) => (
+                        <option key={k} value={k}>
+                          {v}
+                        </option>
+                      ))}
+                    </select>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function Stat({ label, value }: { label: string; value: string | number }) {
+  return (
+    <div className="stat">
+      <span>{label}</span>
+      <strong>{value}</strong>
+    </div>
+  );
+}
+
+// ---------------- Menu ----------------
+
+type Draft = Omit<Item, 'id' | 'price' | 'photo' | 'stockPhoto'> & { id?: string; price: string | number };
+const EMPTY: Draft = { name: '', category: '', price: '', description: '', veg: true, spicy: false, popular: false, available: true };
+
+function MenuEditor({ data, cur, run }: { data: Boot; cur: string; run: Run }) {
+  const [editingId, setEditingId] = useState<string | 'new' | null>(null);
+  const [query, setQuery] = useState('');
+  const editing = editingId === 'new' ? null : data.items.find((i) => i.id === editingId) ?? null;
+
+  const save = (draft: Draft) =>
+    run(async () => {
+      const body = { ...draft, price: Number(draft.price) };
+      if (draft.id) await api(`/api/staff/items/${draft.id}`, { method: 'PUT', body, auth: true });
+      else {
+        const created = await api<Item>('/api/staff/items', { method: 'POST', body, auth: true });
+        setEditingId(created.id); // stay open so a photo can be added straight away
+        return;
+      }
+      setEditingId(null);
+    });
+
+  const toggle = (item: Item) => run(() => api(`/api/staff/items/${item.id}`, { method: 'PUT', body: { available: !item.available }, auth: true }));
+
+  const remove = (item: Item) =>
+    window.confirm(`Delete “${item.name}” from the menu?`) &&
+    run(async () => {
+      await api(`/api/staff/items/${item.id}`, { method: 'DELETE', auth: true });
+      setEditingId(null);
+    });
+
+  const q = query.trim().toLowerCase();
+  const stockPhotos = data.items.filter((i) => i.photo?.credit).length;
+  const noPhoto = data.items.filter((i) => !i.photo).length;
+  const photoNote = [
+    stockPhotos ? `${stockPhotos} use a representative photo` : '',
+    noPhoto ? `${noPhoto} ${noPhoto === 1 ? 'has' : 'have'} no photo yet` : '',
+  ]
+    .filter(Boolean)
+    .join(' and ');
+
+  return (
+    <section className="a-section">
+      <div className="a-bar">
+        <div>
+          <p>
+            {data.items.length} dishes in {data.categories.length} sections.
+          </p>
+          {photoNote && (
+            <p className="muted small">
+              {photoNote[0].toUpperCase() + photoNote.slice(1)}. Open a dish to upload your own.
+            </p>
+          )}
+        </div>
+        <div className="a-bar-actions">
+          <label className="search compact">
+            <span className="sr-only">Find a dish</span>
+            <Icon name="search" size={17} />
+            <input type="search" placeholder="Find a dish" value={query} onChange={(e) => setQuery(e.target.value)} />
+          </label>
+          <button className="btn-primary" onClick={() => setEditingId('new')}>
+            <Icon name="plus" size={18} /> Add dish
+          </button>
+        </div>
+      </div>
+
+      {data.categories.map((cat) => {
+        const list = data.items.filter((i) => i.category === cat && (!q || i.name.toLowerCase().includes(q)));
+        if (!list.length) return null;
+        return (
+          <div key={cat} className="a-cat">
+            <h2>
+              {cat} <span className="count">{list.length}</span>
+            </h2>
+            <ul className="a-dishes">
+              {list.map((item) => (
+                <li key={item.id} className={item.available ? '' : 'off'}>
+                  <button className="a-dish-main" onClick={() => setEditingId(item.id)}>
+                    <DishPhoto photo={item.photo} name={item.name} className="thumb" />
+                    <span className="a-dish-name">
+                      <DietMark veg={item.veg} />
+                      {item.name}
+                    </span>
+                    <span className="muted">{money(item.price, cur)}</span>
+                  </button>
+                  <label className="switch">
+                    <input type="checkbox" checked={item.available} onChange={() => toggle(item)} />
+                    <span>{item.available ? 'On menu' : 'Sold out'}</span>
+                  </label>
+                </li>
+              ))}
+            </ul>
+          </div>
+        );
+      })}
+
+      <Sheet open={editingId !== null} onClose={() => setEditingId(null)} title={editing ? 'Edit dish' : 'New dish'} className="wide">
+        <div className="sheet-body">
+          <SheetHead title={editing ? 'Edit dish' : 'New dish'} onClose={() => setEditingId(null)} />
+          {editing && <PhotoField item={editing} run={run} />}
+          <ItemForm
+            key={editing?.id ?? 'new'}
+            item={editing ? { ...editing } : { ...EMPTY, category: data.categories[0] ?? '' }}
+            categories={data.categories}
+            cur={cur}
+            onSave={save}
+            onDelete={editing ? () => remove(editing) : null}
+          />
+          {!editing && <p className="muted small">Save the dish first, then add its photo.</p>}
+        </div>
+      </Sheet>
+    </section>
+  );
+}
+
+function PhotoField({ item, run }: { item: Item; run: Run }) {
+  const input = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const own = Boolean(item.photo && !item.photo.credit);
+
+  async function upload(file: File | undefined) {
+    if (!file) return;
+    setBusy(true);
+    await run(() => api(`/api/staff/items/${item.id}/photo`, { method: 'PUT', raw: file, auth: true }));
+    setBusy(false);
+    if (input.current) input.current.value = '';
+  }
+
+  return (
+    <div className="photo-field">
+      <DishPhoto photo={item.photo} name={item.name} className="preview" large />
+      <div className="photo-field-text">
+        <strong>{own ? 'Your photo' : item.photo ? 'Representative photo' : 'No photo yet'}</strong>
+        <p className="muted small">
+          {own
+            ? 'Guests see this photo on the menu.'
+            : item.photo?.credit
+              ? `Stock photo by ${item.photo.credit.creator || 'unknown'} (${item.photo.credit.license}). Replace it with a photo of your own dish.`
+              : 'A square, well-lit photo works best. It’s cropped to fit automatically.'}
+        </p>
+        <div className="photo-actions">
+          <input ref={input} type="file" accept="image/*" hidden onChange={(e) => upload(e.target.files?.[0])} />
+          <button type="button" className="btn-ghost sm" disabled={busy} onClick={() => input.current?.click()}>
+            <Icon name="camera" size={17} /> {busy ? 'Uploading…' : own ? 'Replace photo' : 'Upload photo'}
+          </button>
+          {own && (
+            <button
+              type="button"
+              className="btn-ghost sm"
+              disabled={busy}
+              onClick={() => run(() => api(`/api/staff/items/${item.id}/photo`, { method: 'DELETE', auth: true }))}
+            >
+              <Icon name="undo" size={17} /> {item.stockPhoto ? 'Use stock photo' : 'Remove photo'}
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ItemForm({
+  item,
+  categories,
+  cur,
+  onSave,
+  onDelete,
+}: {
+  item: Draft;
+  categories: string[];
+  cur: string;
+  onSave: (d: Draft) => void;
+  onDelete: (() => void) | null;
+}) {
+  const [form, setForm] = useState<Draft>(item);
+  const set = (k: keyof Draft) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+    setForm((f) => ({ ...f, [k]: e.target.type === 'checkbox' ? (e.target as HTMLInputElement).checked : e.target.value }));
+
+  return (
+    <form
+      className="form"
+      onSubmit={(e) => {
+        e.preventDefault();
+        onSave(form);
+      }}
+    >
+      <label className="field">
+        <span>Name</span>
+        <input required maxLength={80} value={form.name} onChange={set('name')} />
+      </label>
+      <div className="row">
+        <label className="field">
+          <span>Section</span>
+          <input required list="cats" maxLength={40} value={form.category} onChange={set('category')} />
+          <datalist id="cats">
+            {categories.map((c) => (
+              <option key={c} value={c} />
+            ))}
+          </datalist>
+        </label>
+        <label className="field">
+          <span>Price ({cur})</span>
+          <input required type="number" min="0" step="any" inputMode="decimal" value={form.price} onChange={set('price')} />
+        </label>
+      </div>
+      <label className="field">
+        <span>Description</span>
+        <textarea rows={2} maxLength={240} value={form.description} onChange={set('description')} placeholder="What’s in it, how it’s cooked" />
+      </label>
+      <div className="checks">
+        <label>
+          <input type="checkbox" checked={form.veg} onChange={set('veg')} /> Vegetarian
+        </label>
+        <label>
+          <input type="checkbox" checked={form.spicy} onChange={set('spicy')} /> Hot
+        </label>
+        <label>
+          <input type="checkbox" checked={form.popular} onChange={set('popular')} /> House favourite
+        </label>
+        <label>
+          <input type="checkbox" checked={form.available} onChange={set('available')} /> On menu
+        </label>
+      </div>
+      <div className="form-actions">
+        {onDelete && (
+          <button type="button" className="btn-danger" onClick={onDelete}>
+            Delete dish
+          </button>
+        )}
+        <button className="btn-primary">Save dish</button>
+      </div>
+    </form>
+  );
+}
+
+// ---------------- Tables & QR ----------------
+
+function Tables({ data, run }: { data: Boot; run: Run }) {
+  const [name, setName] = useState('');
+  const [bust, setBust] = useState(0);
+  const base = data.publicBase;
+  const localOnly = /localhost|127\.0\.0\.1/.test(base);
+
+  const add = (e: React.FormEvent) => {
+    e.preventDefault();
+    run(async () => {
+      await api('/api/staff/tables', { method: 'POST', body: { name }, auth: true });
+      setName('');
+    });
+  };
+
+  const rotate = (t: Table) =>
+    window.confirm(`Make a new QR for ${t.name}? Printed copies of the old one will stop working.`) &&
+    run(async () => {
+      await api(`/api/staff/tables/${t.id}`, { method: 'PUT', body: { rotate: true }, auth: true });
+      setBust((b) => b + 1);
+    });
+
+  const remove = (t: Table) =>
+    window.confirm(`Remove ${t.name}? Its QR code will stop working.`) &&
+    run(() => api(`/api/staff/tables/${t.id}`, { method: 'DELETE', auth: true }));
+
+  const rename = (t: Table) => {
+    const next = window.prompt('Table name', t.name);
+    if (next && next.trim() && next !== t.name) run(() => api(`/api/staff/tables/${t.id}`, { method: 'PUT', body: { name: next }, auth: true }));
+  };
+
+  return (
+    <section className="a-section">
+      <div className="a-bar no-print">
+        <div>
+          <p className="muted">
+            Each table has its own QR. Codes link to <code>{base}/t/…</code>
+          </p>
+          {localOnly && (
+            <p className="error small">
+              This address only works on this computer. Set <code>PUBLIC_URL</code> so phones can reach it.
+            </p>
+          )}
+        </div>
+        <div className="a-bar-actions">
+          <form onSubmit={add} className="inline-form">
+            <input placeholder="e.g. Balcony 2" value={name} onChange={(e) => setName(e.target.value)} maxLength={40} aria-label="New table name" />
+            <button className="btn-ghost sm">Add table</button>
+          </form>
+          <button className="btn-primary" onClick={() => window.print()}>
+            <Icon name="print" size={18} /> Print all QR cards
+          </button>
+        </div>
+      </div>
+
+      <div className="qr-grid">
+        {data.tables.map((t) => (
+          <figure key={t.id} className="qr-card">
+            <p className="qr-brand">{data.restaurant.name}</p>
+            {/* eslint-disable-next-line @next/next/no-img-element -- SVG generated per table by the API */}
+            <img src={`/api/qr/${t.token}.svg?v=${bust}`} alt={`QR code for ${t.name}`} width={180} height={180} />
+            <figcaption>
+              <strong>{t.name}</strong>
+              <span>Scan to see the menu and order</span>
+            </figcaption>
+            <div className="qr-actions no-print">
+              <a href={`/t/${t.token}`} target="_blank" rel="noreferrer">
+                Open
+              </a>
+              <button onClick={() => rename(t)}>Rename</button>
+              <button onClick={() => rotate(t)}>New code</button>
+              <button onClick={() => remove(t)} className="danger">
+                Remove
+              </button>
+            </div>
+          </figure>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+// ---------------- Settings ----------------
+
+function Settings({ restaurant, run }: { restaurant: Restaurant; run: Run }) {
+  const [form, setForm] = useState(restaurant);
+  const [saved, setSaved] = useState(false);
+  const set = (k: keyof Restaurant) => (e: React.ChangeEvent<HTMLInputElement>) => setForm((f) => ({ ...f, [k]: e.target.value }));
+
+  return (
+    <section className="a-section narrow">
+      <form
+        className="form"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          if (await run(() => api('/api/staff/restaurant', { method: 'PUT', body: form, auth: true }))) {
+            setSaved(true);
+            setTimeout(() => setSaved(false), 2000);
+          }
+        }}
+      >
+        <label className="field">
+          <span>Restaurant name</span>
+          <input required maxLength={80} value={form.name} onChange={set('name')} />
+        </label>
+        <label className="field">
+          <span>Line under the name</span>
+          <input maxLength={240} value={form.tagline} onChange={set('tagline')} />
+        </label>
+        <label className="field">
+          <span>Address</span>
+          <input maxLength={240} value={form.address} onChange={set('address')} />
+        </label>
+        <label className="field short">
+          <span>Currency symbol</span>
+          <input maxLength={4} value={form.currency} onChange={set('currency')} />
+        </label>
+        <div className="form-actions">
+          <button className="btn-primary">{saved ? 'Saved' : 'Save'}</button>
+        </div>
+        <p className="muted small">
+          The staff PIN is set with the <code>STAFF_PIN</code> environment variable on the server.
+        </p>
+      </form>
+    </section>
+  );
+}

@@ -1,0 +1,287 @@
+{
+  "roti": {
+    "creator": "Ravi Dwivedi",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Tandoori-rotis.jpg"
+  },
+  "naan": {
+    "creator": "Ravi Dwivedi",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Butter_Naan_Flatbread_from_North_India.jpg"
+  },
+  "garlic-naan": {
+    "creator": "ノボホショコロトソ",
+    "license": "CC BY 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Cheese_naan_and_Garlic_naan.jpg"
+  },
+  "cheese-naan": {
+    "creator": "Wiki Asmah",
+    "license": "CC BY 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Cheese_naan_20260427_-_01.jpg"
+  },
+  "chicken-curry": {
+    "creator": "Michael Hays",
+    "license": "CC BY 2.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Chicken_tikka_masala.jpg"
+  },
+  "butter-chicken": {
+    "creator": "stu_spivack",
+    "license": "CC BY-SA 2.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Chicken_makhani.jpg"
+  },
+  "kadai-chicken": {
+    "creator": "AugustineKajur",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Kadai_Chicken-NCR.jpg"
+  },
+  "veg-curry": {
+    "creator": "Miansari66",
+    "license": "CC0",
+    "url": "https://commons.wikimedia.org/wiki/File:Mixed_Vegetable_Curry.JPG"
+  },
+  "dal-tadka": {
+    "creator": "AugustineKajur",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Dal_Tadka-Delhi.jpg"
+  },
+  "paneer-butter-masala": {
+    "creator": "Gannu03",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Paneer_butter_masala_2.jpg"
+  },
+  "kaju-curry": {
+    "creator": "Prasadsovani",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Cashew_Curry.JPG"
+  },
+  "rogan-josh": {
+    "creator": "Miansari66",
+    "license": "CC0",
+    "url": "https://commons.wikimedia.org/wiki/File:Rogan_Josh.JPG"
+  },
+  "prawn-curry": {
+    "creator": "DreamyFlutura11",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Prawn_and_okra_curry.jpg"
+  },
+  "fish-curry": {
+    "creator": "goanfishcurryrice2",
+    "license": "CC BY-SA 2.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Goan_Mackerel_Fish_Curry_Plate.jpg"
+  },
+  "palak-paneer": {
+    "creator": "DreamyFlutura11",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Palak_Paneer_(Cottage_cheese_in_spinach_gravy).jpg"
+  },
+  "jeera-rice": {
+    "creator": "Sonia Goyal Jaipur",
+    "license": "CC BY-SA 2.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Jeera_Rice_Recipe_-_A_Main_Course_Recipe_From_Indian_Cuisine_By_Sonia_Goyal.jpg"
+  },
+  "plain-rice": {
+    "creator": "Sannidhishetty",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Steamed_Rice_with_Chicken_Curry,_Crispy_Fried_Chicken_%26_Pickle.jpg"
+  },
+  "curd-rice": {
+    "creator": "Sudharshan Shanmugasundaram",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Curd_Rice.jpg"
+  },
+  "chicken-biryani": {
+    "creator": "Dheerajk88",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Chicken_Hyderabadi_Biryani.JPG"
+  },
+  "prawn-biryani": {
+    "creator": "Abhinaba Basu",
+    "license": "CC BY 2.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Prawn_Biryani,_Hyderabad.jpg"
+  },
+  "veg-biryani": {
+    "creator": "Daniele Pugliesi",
+    "license": "CC BY-SA 3.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Mixed_vegetable_biryani_(side).JPG"
+  },
+  "veg-pulao": {
+    "creator": "Jagisnowjughead",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:VEGETABLE_PULAO_~_An_Indian_cuisine_made_from_fried_rice_mixed_with_fried_vegetables.jpg"
+  },
+  "chicken-pulao": {
+    "creator": "Vilalali",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Chicken_Yakhni_Pulao.jpg"
+  },
+  "hakka-noodles": {
+    "creator": "SGUae",
+    "license": "CC BY 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Tasty_hakka_noodles_image.jpg"
+  },
+  "schezwan-noodles": {
+    "creator": "Preethi 10",
+    "license": "CC0",
+    "url": "https://commons.wikimedia.org/wiki/File:Schezwan_Prawn_Noodles.jpg"
+  },
+  "fried-rice": {
+    "creator": "Urniel",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Fried_rice_schezwan_style.jpg"
+  },
+  "schezwan-fried-rice": {
+    "creator": "Thamizhpparithi Maari",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Schezwan_fried_rice.jpg"
+  },
+  "chopsuey": {
+    "creator": "Billjones94",
+    "license": "CC0",
+    "url": "https://commons.wikimedia.org/wiki/File:Hot_and_spicy_hakka_noodles_in_West_Bengal,_India,_photographed_on_December_5,_2023.jpg"
+  },
+  "chicken-bullets": {
+    "creator": "Missvain",
+    "license": "CC BY 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Bloom_Carneros_-_May_2023_-_Sarah_Stierch_08.jpg"
+  },
+  "fish-fry": {
+    "creator": "Prajna Prabhu",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Bangude_Rava_Fry.jpg"
+  },
+  "fries": {
+    "creator": "Tony Webster from Minneapolis, Minnesota, United States",
+    "license": "CC BY-SA 2.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Truffle_oil_french_fries_(33024792848).jpg"
+  },
+  "green-salad": {
+    "creator": "Horacio Cambeiro",
+    "license": "CC BY-SA 3.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Fresh_salad_with_arugula,_cabbage_and_tomato_in_a_glass_bowl.jpg"
+  },
+  "cucumber-salad": {
+    "creator": "Benreis",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Gurkensalat_Potsdam.jpg"
+  },
+  "tandoori-salad": {
+    "creator": "Meriemou",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Ready_Grilled_vegetables.jpg"
+  },
+  "clear-soup": {
+    "creator": "shankar s. from Dubai, united arab emirates",
+    "license": "CC BY 2.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Clear_chicken_soup_(11968429276).jpg"
+  },
+  "cream-soup": {
+    "creator": "MichalPL",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Cream_of_mushroom_soup.jpg"
+  },
+  "tomato-soup": {
+    "creator": "E4024",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Tomato_soup,_Turkish_style.jpg"
+  },
+  "manchow-soup": {
+    "creator": "Sarkar Sayantan",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Manchow_soup_-_Indo-Chinese_cuisine.jpg"
+  },
+  "noodle-soup": {
+    "creator": "Nichijyou123",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Chicken_Noodle_Soup_US.jpg"
+  },
+  "malai-kebab": {
+    "creator": "Renupradhul",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Chicken_Malai_Tikka.JPG"
+  },
+  "chicken-tikka": {
+    "creator": "Satdeep Gill",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Chicken_tikka_in_Araku_Valley,_Andhra_Pradesh_01.jpg"
+  },
+  "tandoori-chicken": {
+    "creator": "pelican",
+    "license": "CC BY-SA 2.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Tandoori_chicken_Indian.jpg"
+  },
+  "lollipop": {
+    "creator": "Peiling Tan from Singapore, Singapore",
+    "license": "CC BY 2.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Chicken_lollipop_in_Goa.jpg"
+  },
+  "veg-crispy": {
+    "creator": "scaredy_kat",
+    "license": "CC BY 2.5",
+    "url": "https://commons.wikimedia.org/wiki/File:Gobi_manchurian.jpg"
+  },
+  "chicken-65": {
+    "creator": "Amiyashrivastava",
+    "license": "CC BY-SA 3.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Chicken_65_(Dish).jpg"
+  },
+  "chilli-chicken": {
+    "creator": "Gaurav Dhwaj Khadka",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Chicken_Chilli_1.jpg"
+  },
+  "chilli-prawns": {
+    "creator": "Avinashvh1n1",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Prawns_Chilli.jpg"
+  },
+  "gobi-manchurian": {
+    "creator": "Gannu03",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Chilli_gobi_2.jpg"
+  },
+  "chicken-manchurian": {
+    "creator": "Hasna e",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Chicken_manchurian_juicy.JPG"
+  },
+  "chilli-paneer": {
+    "creator": "Gpkp",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Paneer_Chilli,_Bengaluru_(2026)_01.jpg"
+  },
+  "chicken-sukka": {
+    "creator": "DreamyFlutura11",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Chicken_Sukka.jpg"
+  },
+  "paneer-tikka": {
+    "creator": "Namitakhaire",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Paneer_Tikka_Kabab.JPG"
+  },
+  "tandoori-mushroom": {
+    "creator": "Contrapunctus-1",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Vegetarian_platter_at_Gud_Katha,_Noida_(2025-08-23).jpg"
+  },
+  "chilli-mushroom": {
+    "creator": "Anuradhayeluri",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Mushroom_Manchurian_dry.jpg"
+  },
+  "paneer-tikka-masala": {
+    "creator": "Gpkp",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Paneer_Tikka_Masala_(2026)_01.jpg"
+  },
+  "hot-sour-soup": {
+    "creator": "Raamsanjay",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Hot_%26_sour_veg_soup.jpg"
+  },
+  "sweet-corn-soup": {
+    "creator": "Naithik Shetty",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Veg_Sweet_Corn_Soup2.jpg"
+  }
+}
