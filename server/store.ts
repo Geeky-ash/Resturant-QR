@@ -184,6 +184,14 @@ function savePostgres(state: State): Promise<void> {
  */
 export async function initStore(): Promise<void> {
   if (g.__vinantiStore) return;
+  // Render's disk is wiped on every restart and sleep, so the JSON file would silently lose the
+  // day's orders and photos. Refuse to start there without a database instead. (Render sets RENDER=true.)
+  if (!usingPostgres && process.env.RENDER) {
+    throw new Error(
+      'DATABASE_URL is not set. On Render the disk is wiped on every restart, so the app needs a Postgres database: ' +
+        'add DATABASE_URL (the Neon connection string) under the service’s Environment settings.',
+    );
+  }
   if (!usingPostgres) {
     g.__vinantiStore = { db: loadFile() };
     return;

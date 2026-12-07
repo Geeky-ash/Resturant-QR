@@ -2,7 +2,7 @@
 
 This puts the app online for ₹0, with nothing to install and no card:
 
-- **Render** (free web service) runs the app and gives it an address like `https://vinanti.onrender.com`, with HTTPS.
+- **Render** (free web service) runs the app and gives it an address like `https://resturant-qr.onrender.com`, with HTTPS.
 - **Neon** (free Postgres database) keeps the menu, tables, orders and uploaded photos. Render's free plan wipes its own disk every time the app restarts or sleeps, so the data can't live there.
 
 **Time:** about 20 minutes. **You need:** your GitHub account (the code is already there).
@@ -22,7 +22,7 @@ Both sites change their screens now and then, so button names may differ slightl
 
 1. Go to **https://neon.com** and click **Sign up**. Choose **Continue with GitHub** (or Google). No card is asked for.
 2. Neon asks you to create a project:
-   - **Project name:** `vinanti`
+   - **Project name:** `Resturant-QR` (any name works)
    - **Postgres version:** leave the default.
    - **Cloud provider / Region:** **AWS**, **Asia Pacific (Singapore)**. It's the closest to India and next to the Render server.
    - Click **Create project**.
@@ -51,14 +51,14 @@ The repo has a `render.yaml` file that tells Render how to build and run the app
 
 1. In the Render dashboard, click **New +**, then **Blueprint**.
 2. Pick the **Resturant-QR** repository and click **Connect**.
-3. **Blueprint Name:** `vinanti`. Branch: `main`.
-4. Render reads `render.yaml` and shows one web service called **vinanti** on the **Free** plan. It asks for two values:
+3. **Blueprint Name:** `Resturant QR` (any name works). Branch: `main`.
+4. Render reads `render.yaml` and shows one web service called **resturant-qr** on the **Free** plan. It asks for two values:
    - **DATABASE_URL:** paste the Neon connection string from Step 1.
    - **STAFF_PIN:** choose the PIN for the kitchen and admin screens.
      - Use **6 or more digits**. Not 1234, and not a birthday.
      - Write it down. The staff will type it on each device once.
 5. Click **Apply** (or **Deploy Blueprint**).
-6. Click the **vinanti** service and open **Logs**. The first build takes **about 5–10 minutes**. It's ready when you see:
+6. Click the **resturant-qr** service and open **Logs**. The first build takes **about 5–10 minutes**. It's ready when you see:
 
    ```
    Data: Postgres (119 dishes, 0 orders)
@@ -67,7 +67,7 @@ The repo has a `render.yaml` file that tells Render how to build and run the app
    ```
 
    and the top of the page says **Live**.
-7. At the top of the service page, copy its address, like **`https://vinanti.onrender.com`** (yours may have extra letters if the name was taken).
+7. At the top of the service page, copy its address, like **`https://resturant-qr.onrender.com`** (yours may have extra letters if the name was taken).
 
 The QR codes automatically use this address. Render tells the app its own address, so you don't need to set it.
 
@@ -89,8 +89,8 @@ You're live. 🎉
 | To… | Do this |
 | --- | --- |
 | Install a new version | Push to `main` on GitHub. Render rebuilds and redeploys by itself (about 5 minutes). |
-| See what the app is doing | Render → vinanti → **Logs** |
-| Change the staff PIN | Render → vinanti → **Environment** → edit `STAFF_PIN` → **Save changes**. The app restarts, and every device has to log in again with the new PIN. |
+| See what the app is doing | Render → resturant-qr → **Logs** |
+| Change the staff PIN | Render → resturant-qr → **Environment** → edit `STAFF_PIN` → **Save changes**. The app restarts, and every device has to log in again with the new PIN. |
 | Look at the saved data | Neon → your project → **Tables** (`vinanti_state`, `vinanti_orders`, `vinanti_uploads`) |
 | Back up | Neon keeps a short restore history on the free plan (**Backup & Restore** / **Branches**). For your own copy, ask me for a backup script. |
 
@@ -108,6 +108,6 @@ You're live. 🎉
 ## What lives where
 
 - **Code:** GitHub `Geeky-ash/Resturant-QR` (`main`). Render redeploys on every push.
-- **App:** Render web service `vinanti`, Free plan, Singapore. Settings are in **Environment**: `DATABASE_URL`, `STAFF_PIN`, `TRUST_PROXY`, `NODE_VERSION`.
-- **Data:** Neon project `vinanti`, Singapore. The tables hold the menu, settings and tables (`vinanti_state`), orders (`vinanti_orders`), and the restaurant's uploaded dish photos (`vinanti_uploads`).
+- **App:** Render web service `resturant-qr`, Free plan, Singapore. Settings are in **Environment**: `DATABASE_URL`, `STAFF_PIN`, `TRUST_PROXY`, `NODE_VERSION`.
+- **Data:** Neon project `Resturant-QR`, Singapore. The tables hold the menu, settings and tables (`vinanti_state`), orders (`vinanti_orders`), and the restaurant's uploaded dish photos (`vinanti_uploads`).
 - **Stock dish photos:** shipped with the code in `public/dishes`.

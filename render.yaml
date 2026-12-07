@@ -3,7 +3,7 @@
 # Step-by-step guide: deploy/RENDER.md
 services:
   - type: web
-    name: vinanti
+    name: resturant-qr
     runtime: node
     plan: free
     region: singapore # closest Render region to India; create the Neon database in Singapore too

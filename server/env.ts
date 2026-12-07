@@ -2,6 +2,11 @@
 // Next.js does, before anything reads process.env. Import this first: the store decides between
 // Postgres and the JSON file from DATABASE_URL when it loads. On a host like Render the values
 // come from its settings instead, and variables that are already set are never overwritten.
-import nextEnv from '@next/env'; // CommonJS package: default import, not a named one
+import * as nextEnvModule from '@next/env';
 
-nextEnv.loadEnvConfig(process.cwd(), process.env.npm_lifecycle_event === 'dev', { info: () => {}, error: console.error });
+// @next/env is CommonJS. Loaded as an ES module (how `tsx server.ts` runs) its functions sit on
+// `.default`; loaded as CommonJS they sit on the module itself. Handle both.
+type NextEnv = typeof import('@next/env');
+const { loadEnvConfig } = ((nextEnvModule as unknown as { default?: NextEnv }).default ?? nextEnvModule) as NextEnv;
+
+loadEnvConfig(process.cwd(), process.env.npm_lifecycle_event === 'dev', { info: () => {}, error: console.error });
