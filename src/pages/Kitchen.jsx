@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, connect, chime, pad, minutesSince, clockTime } from '../lib.js';
-import { StaffGate, DietMark, logout } from '../ui.jsx';
+import { StaffGate, DietMark, Icon, logout } from '../ui.jsx';
 
 const COLUMNS = [
   { key: 'new', title: 'New', action: 'Start cooking', next: 'preparing' },
@@ -94,10 +94,10 @@ function Board() {
         </div>
         <div className="k-actions">
           <button className={`k-btn ${sound ? 'on' : ''}`} onClick={toggleSound} aria-pressed={sound}>
-            Sound {sound ? 'on' : 'off'}
+            <Icon name={sound ? 'sound' : 'mute'} size={17} /> Sound {sound ? 'on' : 'off'}
           </button>
           <Link className="k-btn" to="/admin">Admin</Link>
-          <button className="k-btn" onClick={logout}>Lock</button>
+          <button className="k-btn" onClick={logout}><Icon name="lock" size={17} /> Lock</button>
         </div>
       </header>
 
@@ -137,7 +137,9 @@ function Board() {
                     <header>
                       <span className="k-table">{o.tableName}</span>
                       <span className="mono muted">#{pad(o.number)}</span>
-                      <span className={`k-age mono ${age}`}>{mins}m</span>
+                      <span className={`k-age mono ${age}`} title={`Waiting ${mins} minutes`}>
+                        {mins < 60 ? `${mins}m` : `${Math.floor(mins / 60)}h ${mins % 60}m`}
+                      </span>
                     </header>
                     <ul>
                       {o.lines.map((l) => (
@@ -148,7 +150,11 @@ function Board() {
                         </li>
                       ))}
                     </ul>
-                    {o.note && <p className="k-note">{o.note}</p>}
+                    {o.note && (
+                      <p className="k-note">
+                        <strong>Note</strong> {o.note}
+                      </p>
+                    )}
                     <footer>
                       <button className="k-go" onClick={() => move(o, col.next)}>{col.action}</button>
                       {col.key === 'new' && (

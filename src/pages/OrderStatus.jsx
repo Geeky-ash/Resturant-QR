@@ -33,7 +33,7 @@ export default function OrderStatus() {
     return () => socket.disconnect();
   }, [orderId, token]);
 
-  if (error) {
+  if (error && !order) {
     return (
       <main className="c-shell c-center">
         <Notice title="Order not found" body={error}>
@@ -42,7 +42,7 @@ export default function OrderStatus() {
       </main>
     );
   }
-  if (!order) return <main className="c-shell c-center"><div className="loader" aria-label="Loading order" /></main>;
+  if (!order) return <main className="c-shell c-center"><div className="loader" role="status" aria-label="Loading order" /></main>;
 
   const cancelled = order.status === 'cancelled';
   const reached = STEPS.findIndex((s) => s.key === order.status);
@@ -52,11 +52,13 @@ export default function OrderStatus() {
     <main className="c-shell status">
       <div className="ticket">
         <div className="ticket-top">
-          <p className="eyebrow">{order.tableName}</p>
-          <p className="ticket-no">
-            <span className="muted">No.</span> {pad(order.number)}
+          <h1 className="ticket-no">
+            <span className="muted">Order</span> {pad(order.number)}
+          </h1>
+          <p className="ticket-meta">
+            {order.tableName} · placed {clockTime(order.createdAt)}
           </p>
-          <p className={`live ${live ? 'on' : ''}`}>{live ? 'Live updates on' : 'Reconnecting…'}</p>
+          <p className={`live ${live ? 'on' : ''}`}>{live ? 'Updates live' : 'Reconnecting…'}</p>
         </div>
 
         {cancelled ? (

@@ -4,7 +4,7 @@ export default function Home({ notFound = false }) {
   return (
     <main className="home">
       <div className="home-inner">
-        <p className="eyebrow">{notFound ? 'Page not found' : 'Resturant QR'}</p>
+        {notFound && <p className="inline-alert">That page doesn’t exist. Here’s where everything lives.</p>}
         <h1>
           Scan the table.
           <br />
@@ -16,12 +16,10 @@ export default function Home({ notFound = false }) {
         </p>
         <div className="home-links">
           <Link className="home-link" to="/admin">
-            <span className="mono">01</span>
             <strong>Admin</strong>
             <span>Edit the menu, print table QR codes, follow orders and revenue.</span>
           </Link>
           <Link className="home-link" to="/kitchen">
-            <span className="mono">02</span>
             <strong>Kitchen board</strong>
             <span>Live tickets with a chime, move them from new to cooking to served.</span>
           </Link>

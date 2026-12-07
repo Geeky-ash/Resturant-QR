@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api, connect, money } from '../lib.js';
-import { DietMark, Stepper, Sheet, Notice } from '../ui.jsx';
+import { DietMark, Stepper, Sheet, Notice, Icon } from '../ui.jsx';
 
 const cartKey = (token) => `rqr.cart.${token}`;
 const ordersKey = (token) => `rqr.orders.${token}`;
@@ -28,6 +28,7 @@ export default function Menu() {
   const [placeError, setPlaceError] = useState('');
   const [activeCat, setActiveCat] = useState('');
   const [toast, setToast] = useState('');
+  const [attempt, setAttempt] = useState(0);
   const sectionRefs = useRef({});
   const pastOrders = readJson(ordersKey(token), []);
 
@@ -44,7 +45,7 @@ export default function Menu() {
       alive = false;
       socket.disconnect();
     };
-  }, [token]);
+  }, [token, attempt]);
 
   useEffect(() => localStorage.setItem(cartKey(token), JSON.stringify(cart)), [cart, token]);
 
@@ -54,6 +55,9 @@ export default function Menu() {
   const lines = Object.entries(cart)
     .map(([id, qty]) => ({ item: itemsById[id], qty }))
     .filter((l) => l.item && l.item.available && l.qty > 0);
+  const soldOut = Object.keys(cart)
+    .map((id) => itemsById[id])
+    .filter((item) => item && !item.available);
   const count = lines.reduce((n, l) => n + l.qty, 0);
   const total = lines.reduce((n, l) => n + l.qty * l.item.price, 0);
 
@@ -120,34 +124,42 @@ export default function Menu() {
     setTimeout(() => setToast(''), 3200);
   }
 
-  if (error) {
+  if (error && !data) {
     return (
       <main className="c-shell c-center">
-        <Notice title="We couldn’t open this menu" body={error} />
+        <Notice title="We couldn’t open this menu" body={error}>
+          <button className="btn-primary" onClick={() => (setError(''), setAttempt((n) => n + 1))}>
+            Try again
+          </button>
+        </Notice>
       </main>
     );
   }
-  if (!data) return <main className="c-shell c-center"><div className="loader" aria-label="Loading menu" /></main>;
+  if (!data) return <main className="c-shell c-center"><div className="loader" role="status" aria-label="Loading menu" /></main>;
 
   const cur = data.restaurant.currency;
 
   return (
     <div className="c-shell">
       <header className="c-head">
-        <div>
-          <p className="eyebrow">{data.table.name}</p>
-          <h1 className="c-title">{data.restaurant.name}</h1>
-          {data.restaurant.tagline && <p className="c-tagline">{data.restaurant.tagline}</p>}
-        </div>
-        <div className="c-head-actions">
-          <button className="btn-ghost" onClick={() => callWaiter('assist')}>Call server</button>
-          <button className="btn-ghost" onClick={() => callWaiter('bill')}>Ask for bill</button>
+        <h1 className="c-title">{data.restaurant.name}</h1>
+        {data.restaurant.tagline && <p className="c-tagline">{data.restaurant.tagline}</p>}
+        <div className="c-head-row">
+          <span className="table-chip">Ordering for <strong>{data.table.name}</strong></span>
+          <div className="c-head-actions">
+            <button className="btn-ghost sm" onClick={() => callWaiter('assist')}>
+              <Icon name="bell" size={17} /> Call server
+            </button>
+            <button className="btn-ghost sm" onClick={() => callWaiter('bill')}>
+              <Icon name="receipt" size={17} /> Bill
+            </button>
+          </div>
         </div>
       </header>
 
       {pastOrders.length > 0 && (
         <Link className="c-track" to={`/t/${token}/order/${pastOrders[0]}`}>
-          <span className="pulse" aria-hidden /> Track your last order <span aria-hidden>→</span>
+          <span className="pulse" aria-hidden /> Track your last order <Icon name="arrow" size={18} />
         </Link>
       )}
 
@@ -155,6 +167,7 @@ export default function Menu() {
         <div className="c-tools">
           <label className="search">
             <span className="sr-only">Search the menu</span>
+            <Icon name="search" size={18} />
             <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search dishes" type="search" />
           </label>
           <button className={`toggle ${vegOnly ? 'on' : ''}`} aria-pressed={vegOnly} onClick={() => setVegOnly((v) => !v)}>
@@ -166,6 +179,7 @@ export default function Menu() {
             <button
               key={s.name}
               className={activeCat === s.name ? 'active' : ''}
+              aria-current={activeCat === s.name ? 'true' : undefined}
               onClick={() => sectionRefs.current[s.name]?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
             >
               {s.name}
@@ -211,11 +225,17 @@ export default function Menu() {
         <button className="cartbar" onClick={() => setOpen(true)}>
           <span className="cartbar-count">{count}</span>
           <span>{count === 1 ? 'item' : 'items'} · {money(total, cur)}</span>
-          <span className="cartbar-cta">Review order →</span>
+          <span className="cartbar-cta">Review order <Icon name="arrow" size={18} /></span>
         </button>
       )}
 
       <Sheet open={open} onClose={() => setOpen(false)} title={`Your order · ${data.table.name}`}>
+        {soldOut.length > 0 && (
+          <p className="inline-alert" role="status">
+            {soldOut.map((i) => i.name).join(', ')} {soldOut.length === 1 ? 'has' : 'have'} just sold out and won’t be
+            included.
+          </p>
+        )}
         {lines.length === 0 ? (
           <p className="muted">Your order is empty.</p>
         ) : (

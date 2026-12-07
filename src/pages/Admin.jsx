@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, connect, money, pad, clockTime, STATUS_LABEL } from '../lib.js';
-import { StaffGate, DietMark, Sheet, logout } from '../ui.jsx';
+import { StaffGate, DietMark, Sheet, Icon, logout } from '../ui.jsx';
 
 const TABS = ['Orders', 'Menu', 'Tables & QR', 'Settings'];
 
@@ -51,10 +51,7 @@ function Dashboard() {
   return (
     <div className="a-shell">
       <header className="a-head">
-        <div>
-          <p className="eyebrow">Admin</p>
-          <h1>{data.restaurant.name}</h1>
-        </div>
+        <h1>{data.restaurant.name}</h1>
         <nav className="a-tabs" role="tablist">
           {TABS.map((t) => (
             <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? 'active' : ''} onClick={() => setTab(t)}>
@@ -64,7 +61,7 @@ function Dashboard() {
         </nav>
         <div className="a-head-actions">
           <Link className="btn-ghost" to="/kitchen">Kitchen board</Link>
-          <button className="btn-ghost" onClick={logout}>Lock</button>
+          <button className="btn-ghost" onClick={logout}><Icon name="lock" size={17} /> Lock</button>
         </div>
       </header>
 
@@ -336,7 +333,7 @@ function Tables({ data, run }) {
             <input placeholder="e.g. Patio 2" value={name} onChange={(e) => setName(e.target.value)} maxLength={40} aria-label="New table name" />
             <button className="btn-ghost">Add table</button>
           </form>
-          <button className="btn-primary" onClick={() => window.print()}>Print all QR cards</button>
+          <button className="btn-primary" onClick={() => window.print()}><Icon name="print" size={18} /> Print all QR cards</button>
         </div>
       </div>
 
