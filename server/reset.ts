@@ -1,3 +1,4 @@
+import './env'; // must stay first
 import fs from 'node:fs';
 import path from 'node:path';
 import { DATA_DIR, usingPostgres } from './store';

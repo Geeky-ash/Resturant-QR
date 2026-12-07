@@ -6,3 +6,8 @@ data/
 .env
 *.log
 .DS_Store
+
+# Local env files with secrets (neon env pull / neon deploy write DATABASE_URL here)
+.env*.local
+# Neon CLI link (org, project, branch pointer)
+.neon

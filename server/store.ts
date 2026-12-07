@@ -76,9 +76,13 @@ const SCHEMA = `
     created_at timestamptz not null default now()
   );`;
 
+// pg treats sslmode=require/prefer/verify-ca as verify-full today (full certificate check) and
+// warns that v9 will weaken them to libpq's meaning. Say verify-full explicitly to keep the check.
+const withStrictSsl = (url: string) => url.replace(/([?&]sslmode=)(require|prefer|verify-ca)\b/, '$1verify-full');
+
 function makePool() {
   const pool = new Pool({
-    connectionString: DATABASE_URL,
+    connectionString: withStrictSsl(DATABASE_URL),
     max: Number(process.env.PG_POOL_MAX) || 3,
     idleTimeoutMillis: 30_000,
     // A sleeping free database can take a few seconds to wake up.

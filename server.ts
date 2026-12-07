@@ -1,5 +1,6 @@
 // One process serves everything: the Next.js app, the JSON API, uploaded photos and the
 // Socket.IO channel that pushes new orders to the kitchen and status changes to guests.
+import './server/env'; // must stay first
 import http from 'node:http';
 import express from 'express';
 import next from 'next';
