@@ -1,0 +1,25 @@
+# Render Blueprint: one free web service. The data lives in a free Neon Postgres database,
+# because the free plan's disk is wiped whenever the service restarts or sleeps.
+# Step-by-step guide: deploy/RENDER.md
+services:
+  - type: web
+    name: vinanti
+    runtime: node
+    plan: free
+    region: singapore # closest Render region to India; create the Neon database in Singapore too
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NEXT_TELEMETRY_DISABLED
+        value: "1"
+      # Render's proxies sit in front of the app; read the visitor's address from X-Forwarded-For.
+      - key: TRUST_PROXY
+        value: "true"
+      # Asked for when the Blueprint is created:
+      - key: DATABASE_URL
+        sync: false
+      - key: STAFF_PIN
+        sync: false

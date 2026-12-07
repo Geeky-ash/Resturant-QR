@@ -1,6 +1,4 @@
 import os from 'node:os';
-import fs from 'node:fs';
-import path from 'node:path';
 import crypto from 'node:crypto';
 import express, { type Request, type Response, type NextFunction } from 'express';
 import QRCode from 'qrcode';
@@ -8,7 +6,7 @@ import sharp from 'sharp';
 import type { Server } from 'socket.io';
 import type { Item, Order, OrderStatus, WaiterCall } from '../lib/types';
 import { thumbSrc } from '../lib/photo';
-import { getDb, persist, newId, menuPayload, tableByToken, UPLOAD_DIR } from './store';
+import { getDb, persist, newId, menuPayload, tableByToken, saveUpload, deleteUploads } from './store';
 
 export const STAFF_PIN = String(process.env.STAFF_PIN || '1234');
 const STATUSES: OrderStatus[] = ['new', 'preparing', 'ready', 'served', 'cancelled'];
@@ -21,8 +19,9 @@ function lanAddress() {
   return 'localhost';
 }
 
+// RENDER_EXTERNAL_URL is set by Render to the service's https://….onrender.com address.
 export const publicBase = (port: number) =>
-  (process.env.PUBLIC_URL || `http://${lanAddress()}:${port}`).replace(/\/+$/, '');
+  (process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || `http://${lanAddress()}:${port}`).replace(/\/+$/, '');
 
 export const staffToken = () =>
   crypto.createHmac('sha256', getDb().secret).update(`staff:${STAFF_PIN}`).digest('base64url');
@@ -57,12 +56,12 @@ function requireStaff(req: Request, res: Response, next: NextFunction) {
   next();
 }
 
+/** Delete a dish's own uploaded photo (both sizes). Stock photos in /dishes are never touched. */
 function removeUpload(item: Item) {
   const src = item.photo?.src;
   if (!src?.startsWith('/uploads/')) return;
-  const file = path.join(UPLOAD_DIR, path.basename(src));
-  fs.rm(file, { force: true }, () => {});
-  fs.rm(thumbSrc(file), { force: true }, () => {});
+  const name = src.slice('/uploads/'.length);
+  deleteUploads([name, thumbSrc(name)]).catch((err) => console.error('Deleting an old photo failed:', err.message));
 }
 
 export function createApi(io: Server, port: number) {
@@ -162,9 +161,23 @@ export function createApi(io: Server, port: number) {
 
   // ---------- staff ----------
 
+  // Wrong PINs from all devices together. If a proxy hides real addresses (or someone fakes
+  // them), the per-device limit can't stop guessing, but this cap still does. Staff who are
+  // already logged in stay logged in, so it only blocks new logins for a few minutes.
+  const wrongPins: number[] = [];
+  const WRONG_PIN_CAP = 30;
+  const WINDOW = 10 * 60_000;
+
   api.post('/staff/login', (req, res) => {
-    if (limited(`login:${req.ip}`, 8, 10 * 60_000)) return bad(res, 'Too many attempts. Wait a few minutes.', 429);
-    if (!safeEqual(String(req.body?.pin ?? ''), STAFF_PIN)) return bad(res, 'Wrong PIN.', 401);
+    const now = Date.now();
+    while (wrongPins.length && now - wrongPins[0] > WINDOW) wrongPins.shift();
+    if (wrongPins.length >= WRONG_PIN_CAP || limited(`login:${req.ip}`, 8, WINDOW)) {
+      return bad(res, 'Too many attempts. Wait a few minutes.', 429);
+    }
+    if (!safeEqual(String(req.body?.pin ?? ''), STAFF_PIN)) {
+      wrongPins.push(now);
+      return bad(res, 'Wrong PIN.', 401);
+    }
     res.json({ token: staffToken() });
   });
 
@@ -275,16 +288,26 @@ export function createApi(io: Server, port: number) {
       if (!item) return bad(res, 'Dish not found.', 404);
       if (!Buffer.isBuffer(req.body) || req.body.length === 0) return bad(res, 'Choose a photo to upload.');
       const file = `${item.id}-${newId(4)}.webp`;
+      let large: Buffer, small: Buffer;
       try {
-        const square = await sharp(req.body)
+        const { data, info } = await sharp(req.body)
           .rotate()
           .resize(960, 960, { fit: 'cover', position: sharp.strategy.attention })
-          .toBuffer();
+          .raw()
+          .toBuffer({ resolveWithObject: true });
+        const raw = { raw: { width: info.width, height: info.height, channels: info.channels } };
         // A large copy for the dish sheet and a small one for menu rows (see thumbSrc).
-        await sharp(square).webp({ quality: 80 }).toFile(path.join(UPLOAD_DIR, file));
-        await sharp(square).resize(360, 360).webp({ quality: 74 }).toFile(path.join(UPLOAD_DIR, thumbSrc(file)));
+        large = await sharp(data, raw).webp({ quality: 80 }).toBuffer();
+        small = await sharp(data, raw).resize(360, 360).webp({ quality: 74 }).toBuffer();
       } catch {
         return bad(res, 'That file isn’t a photo we can read. Try a JPG or PNG.');
+      }
+      try {
+        await saveUpload(file, large);
+        await saveUpload(thumbSrc(file), small);
+      } catch (err) {
+        console.error('Saving a photo failed:', (err as Error).message);
+        return bad(res, 'Couldn’t save the photo. Try again in a moment.', 503);
       }
       removeUpload(item);
       item.photo = { src: `/uploads/${file}`, credit: null };
