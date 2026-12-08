@@ -145,6 +145,21 @@ function Board() {
     }
   }
 
+  // Tick one dish as cooked. The server may move the whole order on (first tick: cooking; last: ready).
+  async function tick(order: Order, n: number, done: boolean) {
+    const at = new Date().toISOString();
+    setOrders((list) =>
+      list.map((x) => (x.id === order.id ? { ...x, lines: x.lines.map((l, i) => (i === n ? { ...l, doneAt: done ? at : undefined } : l)) } : x)),
+    );
+    try {
+      const fresh = await api<Order>(`/api/staff/orders/${order.id}/lines/${n}`, { method: 'PATCH', body: { done }, auth: true });
+      setOrders((list) => list.map((x) => (x.id === fresh.id ? fresh : x)));
+    } catch (e) {
+      setError((e as Error).message);
+      setOrders((list) => list.map((x) => (x.id === order.id ? order : x)));
+    }
+  }
+
   async function answer(call: WaiterCall) {
     setCalls((l) => l.filter((x) => x.id !== call.id));
     try {
@@ -233,6 +248,8 @@ function Board() {
               {list.map((o) => {
                 const mins = minutesSince(o.createdAt, now);
                 const age = mins >= 20 ? 'late' : mins >= 10 ? 'warm' : '';
+                const tickable = col.key !== 'ready';
+                const doneCount = o.lines.filter((l) => l.doneAt).length;
                 return (
                   <article key={o.id} className={`k-ticket paper ${fresh.has(o.id) ? 'fresh' : ''}`}>
                     <header>
@@ -242,15 +259,41 @@ function Board() {
                         {waitLabel(mins)}
                       </span>
                     </header>
+                    {tickable && o.lines.length > 1 && (
+                      <p className="k-progress">
+                        {doneCount ? `${doneCount} of ${o.lines.length} dishes ready` : 'Tick each dish as it’s cooked'}
+                      </p>
+                    )}
                     <ul>
-                      {o.lines.map((l) => (
-                        <li key={`${l.itemId}-${l.portion ?? ''}`}>
-                          <b>{l.qty}</b>
-                          {l.drink ? <span className="k-drink">Bar</span> : <DietMark veg={l.veg} />}
-                          {l.name}
-                          {l.portion && <span className={`k-portion ${l.portion}`}>{l.portion}</span>}
-                        </li>
-                      ))}
+                      {o.lines.map((l, i) => {
+                        const body = (
+                          <>
+                            <b>{l.qty}</b>
+                            {l.drink ? <span className="k-drink">Bar</span> : <DietMark veg={l.veg} />}
+                            <span className="k-dish">{l.name}</span>
+                            {l.portion && <span className={`k-portion ${l.portion}`}>{l.portion}</span>}
+                          </>
+                        );
+                        return (
+                          <li key={`${l.itemId}-${l.portion ?? ''}`} className={tickable && l.doneAt ? 'done' : ''}>
+                            {tickable ? (
+                              <button
+                                className="k-line"
+                                aria-pressed={Boolean(l.doneAt)}
+                                onClick={() => tick(o, i, !l.doneAt)}
+                                aria-label={`${l.qty} ${lineName(l)}: ${l.doneAt ? 'ready, tap to undo' : 'tap when cooked'}`}
+                              >
+                                <span className="k-tick" aria-hidden>
+                                  {l.doneAt && <Icon name="check" size={16} strokeWidth={2.6} />}
+                                </span>
+                                {body}
+                              </button>
+                            ) : (
+                              body
+                            )}
+                          </li>
+                        );
+                      })}
                     </ul>
                     {o.note && (
                       <p className="k-note">

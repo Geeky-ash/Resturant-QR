@@ -73,6 +73,8 @@ export interface OrderLine {
   /** Only set for dishes that come in half and full portions. */
   portion?: Portion;
   drink?: boolean;
+  /** When the kitchen ticked this dish as cooked. Dishes finish at different times. */
+  doneAt?: string;
 }
 
 export interface Order {

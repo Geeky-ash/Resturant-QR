@@ -13,6 +13,9 @@ const STEPS = [
   { key: 'served', title: 'Served', hint: 'Enjoy your meal.' },
 ] as const;
 
+/** "Dal Makhani, Jeera Rice and Butter Naan" */
+const listNames = (names: string[]) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`);
+
 export default function OrderStatus({ token, initial }: { token: string; initial: Order }) {
   const [order, setOrder] = useState(initial);
   const [live, setLive] = useState(false);
@@ -45,6 +48,13 @@ export default function OrderStatus({ token, initial }: { token: string; initial
   const cancelled = order.status === 'cancelled';
   const reached = STEPS.findIndex((s) => s.key === order.status);
   const at = (key: string) => order.history.find((h) => h.status === key)?.at;
+  // The kitchen ticks dishes as they finish, so the guest can see which ones are ready.
+  const allReady = order.status === 'ready' || order.status === 'served';
+  const readyLines = allReady ? [] : order.lines.filter((l) => l.doneAt);
+  const cookingLines = order.lines.filter((l) => !l.doneAt);
+  const cookingHint = readyLines.length
+    ? `${listNames(readyLines.map(lineName))} ${readyLines.length === 1 ? 'is' : 'are'} ready. Now cooking ${listNames(cookingLines.map(lineName))}.`
+    : null;
 
   return (
     <main className="guest status">
@@ -75,7 +85,7 @@ export default function OrderStatus({ token, initial }: { token: string; initial
                   </span>
                   <div>
                     <strong>{s.title}</strong>
-                    {state === 'current' && <p>{s.hint}</p>}
+                    {state === 'current' && <p>{s.key === 'preparing' && cookingHint ? cookingHint : s.hint}</p>}
                   </div>
                   {time && <time>{clockTime(time)}</time>}
                 </li>
@@ -88,11 +98,16 @@ export default function OrderStatus({ token, initial }: { token: string; initial
 
         <ul className="o-lines">
           {order.lines.map((l) => (
-            <li key={`${l.itemId}-${l.portion ?? ''}`}>
+            <li key={`${l.itemId}-${l.portion ?? ''}`} className={l.doneAt && !allReady && !cancelled ? 'ready' : ''}>
               <span className="o-qty">{l.qty}×</span>
               <span className="o-name">
                 {!l.drink && <DietMark veg={l.veg} />}
                 {lineName(l)}
+                {l.doneAt && !allReady && !cancelled && (
+                  <span className="o-ready">
+                    <Icon name="check" size={13} strokeWidth={2.6} /> Ready
+                  </span>
+                )}
               </span>
               <span className="o-price">{money(l.price * l.qty, order.currency)}</span>
             </li>

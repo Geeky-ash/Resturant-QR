@@ -183,6 +183,37 @@
   font-weight: 520;
 }
 
+/* a dish the kitchen has ticked off while the rest of the order cooks */
+.o-ready {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: 8px;
+  padding: 1px 8px 1px 6px;
+  border-radius: 999px;
+  background: var(--ox);
+  color: var(--on-ox);
+  font-family: var(--sans);
+  font-size: 0.74rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  vertical-align: 2px;
+  animation: ready-in 0.5s var(--ease) both;
+}
+
+@keyframes ready-in {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .o-ready {
+    animation: none;
+  }
+}
+
 .o-note {
   font-family: var(--serif);
   font-style: italic;

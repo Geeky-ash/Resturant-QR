@@ -488,6 +488,68 @@
   color: var(--error);
 }
 
+/* each dish can be ticked as it's cooked: the slow dishes first, breads last */
+.k-progress {
+  margin-top: -4px;
+  color: var(--ink-2);
+  font-size: 0.86rem;
+}
+
+.k-ticket li:has(.k-line) {
+  display: block;
+}
+
+.k-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  margin: -4px 0;
+  padding: 4px 8px 4px 4px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  transition: background 0.2s;
+}
+
+.k-line:hover {
+  background: rgb(130 38 31 / 0.06);
+}
+
+.k-tick {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border: 1.5px solid var(--gilt-ink);
+  border-radius: 7px;
+  color: var(--on-ox);
+  transition:
+    background 0.2s,
+    border-color 0.2s;
+}
+
+.k-ticket li.done .k-tick {
+  border-color: var(--ox);
+  background: var(--ox);
+}
+
+.k-ticket li.done .k-dish {
+  color: var(--ink-3);
+  text-decoration: line-through;
+  text-decoration-color: var(--ox);
+  text-decoration-thickness: 2px;
+}
+
+.k-ticket li.done b {
+  background: var(--ink-3);
+}
+
 .k-print-btn {
   min-height: 50px;
   padding: 0 16px;

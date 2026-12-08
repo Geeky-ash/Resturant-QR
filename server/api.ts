@@ -348,6 +348,32 @@ export function createApi(io: Server, port: number) {
     res.json(order);
   });
 
+  // Tick one dish on a ticket as cooked (or untick a mistake). Ticking the first dish starts
+  // the order cooking; ticking the last one makes the whole order ready.
+  api.patch('/staff/orders/:id/lines/:n', (req, res) => {
+    const order = getDb().orders.find((o) => o.id === req.params.id);
+    if (!order) return bad(res, 'Order not found.', 404);
+    const line = order.lines[Number(req.params.n)];
+    if (!line || !/^\d+$/.test(req.params.n)) return bad(res, 'That dish isn’t on this order.', 404);
+    if (!['new', 'preparing'].includes(order.status)) {
+      return bad(res, `Order #${String(order.number).padStart(3, '0')} is already ${order.status === 'cancelled' ? 'cancelled' : 'done'}.`, 409);
+    }
+    const now = new Date().toISOString();
+    if (req.body?.done) line.doneAt = now;
+    else delete line.doneAt;
+    const move = (status: OrderStatus) => {
+      order.status = status;
+      order.history.push({ status, at: now });
+    };
+    if (line.doneAt && order.status === 'new') move('preparing');
+    if (order.lines.every((l) => l.doneAt)) move('ready');
+    order.updatedAt = now;
+    persist();
+    broadcastOrder(order);
+    billChanged(order.tableId);
+    res.json(order);
+  });
+
   api.post('/staff/calls/:id/done', (req, res) => {
     const call = openCalls.get(req.params.id);
     openCalls.delete(req.params.id);
