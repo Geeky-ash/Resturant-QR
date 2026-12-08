@@ -1,7 +1,7 @@
 'use client';
 
 import { io, type Socket } from 'socket.io-client';
-import type { OrderLine, OrderStatus, PayMethod, StaffRole } from './types';
+import type { LineState, OrderLine, OrderStatus, PayMethod, StaffRole } from './types';
 
 const TOKEN_KEY = 'vinanti.staff';
 const ROLE_KEY = 'vinanti.role';
@@ -22,6 +22,11 @@ export const staff = {
 
 /** "Butter Chicken (half)" for portioned lines, the plain name otherwise. */
 export const lineName = (l: Pick<OrderLine, 'name' | 'portion'>) => (l.portion ? `${l.name} (${l.portion})` : l.name);
+
+/** A dish with neither time set is still waiting its turn. */
+export const lineState = (l: Pick<OrderLine, 'cookingAt' | 'doneAt'>): LineState => (l.doneAt ? 'ready' : l.cookingAt ? 'cooking' : 'queued');
+
+export const LINE_LABEL: Record<LineState, string> = { queued: 'In queue', cooking: 'Cooking', ready: 'Ready' };
 
 export const METHOD_LABEL: Record<PayMethod, string> = { cash: 'Cash', upi: 'UPI', card: 'Card' };
 

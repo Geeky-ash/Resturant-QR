@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
-import { api, clockTime, connect, lineName, money, pad } from '@/lib/client';
+import { LINE_LABEL, api, clockTime, connect, lineName, lineState, money, pad } from '@/lib/client';
 import type { Order } from '@/lib/types';
 import { DietMark, Icon } from '@/components/ui';
 
@@ -15,6 +15,7 @@ const STEPS = [
 
 /** "Dal Makhani, Jeera Rice and Butter Naan" */
 const listNames = (names: string[]) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`);
+const isAre = (n: number) => (n === 1 ? 'is' : 'are');
 
 export default function OrderStatus({ token, initial }: { token: string; initial: Order }) {
   const [order, setOrder] = useState(initial);
@@ -48,12 +49,22 @@ export default function OrderStatus({ token, initial }: { token: string; initial
   const cancelled = order.status === 'cancelled';
   const reached = STEPS.findIndex((s) => s.key === order.status);
   const at = (key: string) => order.history.find((h) => h.status === key)?.at;
-  // The kitchen ticks dishes as they finish, so the guest can see which ones are ready.
+  // The kitchen cooks dish by dish (slow ones first), and the guest sees each dish's own state.
+  // Until the kitchen starts a dish, nothing per dish is shown: the order-level step says it all.
   const allReady = order.status === 'ready' || order.status === 'served';
-  const readyLines = allReady ? [] : order.lines.filter((l) => l.doneAt);
-  const cookingLines = order.lines.filter((l) => !l.doneAt);
-  const cookingHint = readyLines.length
-    ? `${listNames(readyLines.map(lineName))} ${readyLines.length === 1 ? 'is' : 'are'} ready. Now cooking ${listNames(cookingLines.map(lineName))}.`
+  const states = order.lines.map(lineState);
+  const tracked = !allReady && !cancelled && states.some((x) => x !== 'queued');
+  const named = (k: string) => order.lines.filter((_, i) => states[i] === k).map(lineName);
+  const [cooking, ready, queued] = [named('cooking'), named('ready'), named('queued')];
+  const cookingHint = tracked
+    ? [
+        cooking.length && `${listNames(cooking)} ${isAre(cooking.length)} on the fire.`,
+        ready.length && `${listNames(ready)} ${isAre(ready.length)} ready.`,
+        queued.length &&
+          (queued.length <= 2 ? `Next: ${listNames(queued)}.` : `${queued.length} more dishes are waiting their turn.`),
+      ]
+        .filter(Boolean)
+        .join(' ')
     : null;
 
   return (
@@ -84,7 +95,7 @@ export default function OrderStatus({ token, initial }: { token: string; initial
                     {state !== 'todo' && <Icon name="check" size={16} strokeWidth={2.4} />}
                   </span>
                   <div>
-                    <strong>{s.title}</strong>
+                    <strong>{s.key === 'preparing' && tracked ? 'Cooking in turn' : s.title}</strong>
                     {state === 'current' && <p>{s.key === 'preparing' && cookingHint ? cookingHint : s.hint}</p>}
                   </div>
                   {time && <time>{clockTime(time)}</time>}
@@ -97,15 +108,18 @@ export default function OrderStatus({ token, initial }: { token: string; initial
         <div className="rule o-rule" aria-hidden />
 
         <ul className="o-lines">
-          {order.lines.map((l) => (
-            <li key={`${l.itemId}-${l.portion ?? ''}`} className={l.doneAt && !allReady && !cancelled ? 'ready' : ''}>
+          {order.lines.map((l, i) => (
+            <li key={`${l.itemId}-${l.portion ?? ''}`} className={tracked ? states[i] : ''}>
               <span className="o-qty">{l.qty}×</span>
               <span className="o-name">
-                {!l.drink && <DietMark veg={l.veg} />}
-                {lineName(l)}
-                {l.doneAt && !allReady && !cancelled && (
-                  <span className="o-ready">
-                    <Icon name="check" size={13} strokeWidth={2.6} /> Ready
+                <span>
+                  {!l.drink && <DietMark veg={l.veg} />}
+                  {lineName(l)}
+                </span>
+                {tracked && (
+                  <span key={states[i]} className={`o-state ${states[i]}`}>
+                    {states[i] === 'ready' && <Icon name="check" size={13} strokeWidth={2.6} />}
+                    {LINE_LABEL[states[i]]}
                   </span>
                 )}
               </span>

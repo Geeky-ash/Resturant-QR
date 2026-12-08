@@ -488,7 +488,8 @@
   color: var(--error);
 }
 
-/* each dish can be ticked as it's cooked: the slow dishes first, breads last */
+/* each dish has its own state, so slow dishes start first and breads last:
+   empty box = in queue, ringed dot = cooking, filled tick = ready */
 .k-progress {
   margin-top: -4px;
   color: var(--ink-2);
@@ -534,21 +535,52 @@
     border-color 0.2s;
 }
 
-.k-ticket li.done .k-tick {
+/* cooking: an oxblood ring with a dot, and the dish name in full weight */
+.k-ticket li.cooking .k-tick {
+  border: 2px solid var(--ox);
+}
+
+.k-ticket li.cooking .k-tick::after {
+  content: '';
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--ox);
+}
+
+.k-ticket li.cooking .k-dish {
+  font-weight: 600;
+}
+
+.k-ticket li.ready .k-tick {
   border-color: var(--ox);
   background: var(--ox);
 }
 
-.k-ticket li.done .k-dish {
+.k-ticket li.ready .k-dish {
   color: var(--ink-3);
   text-decoration: line-through;
   text-decoration-color: var(--ox);
   text-decoration-thickness: 2px;
 }
 
-.k-ticket li.done b {
+.k-ticket li.ready b {
   background: var(--ink-3);
 }
+
+.k-state {
+  margin-left: auto;
+  padding-left: 8px;
+  color: var(--ink-3);
+  font-size: 0.78rem;
+  font-weight: 560;
+  white-space: nowrap;
+}
+
+.k-ticket li.cooking .k-state {
+  color: var(--ox);
+}
+
 
 .k-print-btn {
   min-height: 50px;

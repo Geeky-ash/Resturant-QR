@@ -236,6 +236,13 @@ The same arched paper label as the tracker. "Your bill" in the display face, the
 - Drinks carry no veg mark. Sections made only of drinks come after the food, under a gilt "From the bar" heading set between two rules on the glass.
 - On kitchen tickets, a half portion gets a solid ink pill and a full portion an outlined one, so a half stands out on a busy pass. Drinks get a small glass "Bar" tag.
 
+### Dish by dish
+- Kitchen tickets track each dish separately. Tapping a dish moves it In queue → Cooking → Ready, and a third tap puts it back in the queue to undo a slip.
+  - The tick box shows where a dish is: empty while in queue, an oxblood ring with a dot while cooking (the name goes bold), and filled with a tick once ready (the name is struck through).
+  - A muted label at the end of the line names the state.
+- On the guest tracker, once any dish is started, each dish gets its own pill: outlined "In queue", gilt "Cooking" with a still dot, oxblood "Ready". The step then reads "Cooking in turn", with a sentence saying which dishes are on the fire, which are ready and which are next.
+- No pulsing dots: the words carry the state.
+
 ### Staff bills and sales
 - **Bill cards:** paper-2 cards in a grid. "Mark paid and close table" turns into Paid by: Cash / UPI / Card.
 - **Sales:** period buttons use the existing segmented control (it scrolls sideways on phones). Below them, stat tiles and ledger tables. Revenue by day is drawn as a thin gilt rule behind each figure, not as a chart.

@@ -4,7 +4,7 @@ import express, { type Request, type Response, type NextFunction } from 'express
 import QRCode from 'qrcode';
 import sharp from 'sharp';
 import type { Server } from 'socket.io';
-import type { Bill, Item, OpenBill, Order, OrderStatus, PayMethod, Portion, SalesReport, StaffRole, Table, TableBill, WaiterCall } from '../lib/types';
+import type { Bill, Item, LineState, OpenBill, Order, OrderStatus, PayMethod, Portion, SalesReport, StaffRole, Table, TableBill, WaiterCall } from '../lib/types';
 import { thumbSrc } from '../lib/photo';
 import { getDb, persist, newId, menuPayload, tableByToken, saveUpload, deleteUploads } from './store';
 
@@ -348,8 +348,9 @@ export function createApi(io: Server, port: number) {
     res.json(order);
   });
 
-  // Tick one dish on a ticket as cooked (or untick a mistake). Ticking the first dish starts
-  // the order cooking; ticking the last one makes the whole order ready.
+  // Move one dish on a ticket between waiting, cooking and ready (or back, to undo a slip).
+  // Starting any dish puts the order in the kitchen's Cooking column; the last dish ready
+  // makes the whole order ready. The other dishes keep their own state.
   api.patch('/staff/orders/:id/lines/:n', (req, res) => {
     const order = getDb().orders.find((o) => o.id === req.params.id);
     if (!order) return bad(res, 'Order not found.', 404);
@@ -358,14 +359,20 @@ export function createApi(io: Server, port: number) {
     if (!['new', 'preparing'].includes(order.status)) {
       return bad(res, `Order #${String(order.number).padStart(3, '0')} is already ${order.status === 'cancelled' ? 'cancelled' : 'done'}.`, 409);
     }
+    // `done: true/false` is what the first version of the board sent; keep it working.
+    const raw = req.body?.state ?? (typeof req.body?.done === 'boolean' ? (req.body.done ? 'ready' : 'queued') : undefined);
+    if (!['queued', 'cooking', 'ready'].includes(raw)) return bad(res, 'Say whether the dish is queued, cooking or ready.');
+    const state = raw as LineState;
     const now = new Date().toISOString();
-    if (req.body?.done) line.doneAt = now;
+    if (state === 'queued') delete line.cookingAt;
+    if (state === 'cooking') line.cookingAt ??= now;
+    if (state === 'ready') line.doneAt = now;
     else delete line.doneAt;
     const move = (status: OrderStatus) => {
       order.status = status;
       order.history.push({ status, at: now });
     };
-    if (line.doneAt && order.status === 'new') move('preparing');
+    if (state !== 'queued' && order.status === 'new') move('preparing');
     if (order.lines.every((l) => l.doneAt)) move('ready');
     order.updatedAt = now;
     persist();

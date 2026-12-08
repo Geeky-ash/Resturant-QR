@@ -2,8 +2,8 @@
 
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
-import { api, chime, clockTime, connect, lineName, minutesSince, pad, staff, waitLabel } from '@/lib/client';
-import type { Order, OrderStatus, StaffRole, WaiterCall } from '@/lib/types';
+import { LINE_LABEL, api, chime, clockTime, connect, lineName, lineState, minutesSince, pad, staff, waitLabel } from '@/lib/client';
+import type { LineState, Order, OrderStatus, StaffRole, WaiterCall } from '@/lib/types';
 import { DietMark, Icon, Sheet, SheetHead, StaffGate, logout } from '@/components/ui';
 import { Bills } from '@/components/Bills';
 
@@ -12,6 +12,10 @@ const COLUMNS: { key: OrderStatus; title: string; action: string; next: OrderSta
   { key: 'preparing', title: 'Cooking', action: 'Mark ready', next: 'ready' },
   { key: 'ready', title: 'Ready to serve', action: 'Served', next: 'served' },
 ];
+
+/** Each tap moves a dish one step on; a tap on a ready dish puts it back in the queue (to undo a slip). */
+const NEXT_STATE: Record<LineState, LineState> = { queued: 'cooking', cooking: 'ready', ready: 'queued' };
+const TAP_HINT: Record<LineState, string> = { queued: 'tap to start cooking', cooking: 'tap when ready', ready: 'tap to put back in the queue' };
 
 const CALL_LABEL: Record<WaiterCall['reason'], string> = {
   assist: 'needs a server',
@@ -145,14 +149,17 @@ function Board() {
     }
   }
 
-  // Tick one dish as cooked. The server may move the whole order on (first tick: cooking; last: ready).
-  async function tick(order: Order, n: number, done: boolean) {
+  // Move one dish on. The server may move the whole order too (first dish started: cooking; last ready: ready).
+  async function step(order: Order, n: number, state: LineState) {
     const at = new Date().toISOString();
-    setOrders((list) =>
-      list.map((x) => (x.id === order.id ? { ...x, lines: x.lines.map((l, i) => (i === n ? { ...l, doneAt: done ? at : undefined } : l)) } : x)),
-    );
+    const local = (l: Order['lines'][number]) => ({
+      ...l,
+      cookingAt: state === 'queued' ? undefined : l.cookingAt ?? (state === 'cooking' ? at : undefined),
+      doneAt: state === 'ready' ? at : undefined,
+    });
+    setOrders((list) => list.map((x) => (x.id === order.id ? { ...x, lines: x.lines.map((l, i) => (i === n ? local(l) : l)) } : x)));
     try {
-      const fresh = await api<Order>(`/api/staff/orders/${order.id}/lines/${n}`, { method: 'PATCH', body: { done }, auth: true });
+      const fresh = await api<Order>(`/api/staff/orders/${order.id}/lines/${n}`, { method: 'PATCH', body: { state }, auth: true });
       setOrders((list) => list.map((x) => (x.id === fresh.id ? fresh : x)));
     } catch (e) {
       setError((e as Error).message);
@@ -249,7 +256,11 @@ function Board() {
                 const mins = minutesSince(o.createdAt, now);
                 const age = mins >= 20 ? 'late' : mins >= 10 ? 'warm' : '';
                 const tickable = col.key !== 'ready';
-                const doneCount = o.lines.filter((l) => l.doneAt).length;
+                const states = o.lines.map(lineState);
+                const counts = (['ready', 'cooking', 'queued'] as const)
+                  .map((k) => [k, states.filter((x) => x === k).length] as const)
+                  .filter(([, n]) => n);
+                const started = states.some((x) => x !== 'queued');
                 return (
                   <article key={o.id} className={`k-ticket paper ${fresh.has(o.id) ? 'fresh' : ''}`}>
                     <header>
@@ -261,7 +272,9 @@ function Board() {
                     </header>
                     {tickable && o.lines.length > 1 && (
                       <p className="k-progress">
-                        {doneCount ? `${doneCount} of ${o.lines.length} dishes ready` : 'Tick each dish as it’s cooked'}
+                        {started
+                          ? counts.map(([k, n]) => `${n} ${k === 'queued' ? 'in queue' : k}`).join(' · ')
+                          : 'Tap a dish to start it, and again when it’s ready'}
                       </p>
                     )}
                     <ul>
@@ -275,18 +288,18 @@ function Board() {
                           </>
                         );
                         return (
-                          <li key={`${l.itemId}-${l.portion ?? ''}`} className={tickable && l.doneAt ? 'done' : ''}>
+                          <li key={`${l.itemId}-${l.portion ?? ''}`} className={tickable ? states[i] : ''}>
                             {tickable ? (
                               <button
                                 className="k-line"
-                                aria-pressed={Boolean(l.doneAt)}
-                                onClick={() => tick(o, i, !l.doneAt)}
-                                aria-label={`${l.qty} ${lineName(l)}: ${l.doneAt ? 'ready, tap to undo' : 'tap when cooked'}`}
+                                onClick={() => step(o, i, NEXT_STATE[states[i]])}
+                                aria-label={`${l.qty} ${lineName(l)}: ${LINE_LABEL[states[i]].toLowerCase()}, ${TAP_HINT[states[i]]}`}
                               >
                                 <span className="k-tick" aria-hidden>
-                                  {l.doneAt && <Icon name="check" size={16} strokeWidth={2.6} />}
+                                  {states[i] === 'ready' && <Icon name="check" size={16} strokeWidth={2.6} />}
                                 </span>
                                 {body}
+                                {started && <span className="k-state">{LINE_LABEL[states[i]]}</span>}
                               </button>
                             ) : (
                               body

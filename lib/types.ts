@@ -73,9 +73,14 @@ export interface OrderLine {
   /** Only set for dishes that come in half and full portions. */
   portion?: Portion;
   drink?: boolean;
-  /** When the kitchen ticked this dish as cooked. Dishes finish at different times. */
+  /** When the kitchen started this dish. Dishes are cooked one after another, not all at once. */
+  cookingAt?: string;
+  /** When the kitchen marked this dish ready. */
   doneAt?: string;
 }
+
+/** Where one dish of an order is: waiting its turn, on the fire, or done. */
+export type LineState = 'queued' | 'cooking' | 'ready';
 
 export interface Order {
   id: string;

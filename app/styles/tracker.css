@@ -183,33 +183,63 @@
   font-weight: 520;
 }
 
-/* a dish the kitchen has ticked off while the rest of the order cooks */
-.o-ready {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  margin-left: 8px;
-  padding: 1px 8px 1px 6px;
-  border-radius: 999px;
-  background: var(--ox);
-  color: var(--on-ox);
-  font-family: var(--sans);
-  font-size: 0.74rem;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  vertical-align: 2px;
-  animation: ready-in 0.5s var(--ease) both;
+/* each dish's own state while the kitchen works through the order */
+.o-name {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
 }
 
-@keyframes ready-in {
+.o-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  color: var(--ink-2);
+  font-family: var(--sans);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  animation: state-in 0.45s var(--ease) both;
+}
+
+/* on the fire: a gilt pill with an oxblood dot */
+.o-state.cooking {
+  border-color: var(--gilt);
+  background: rgb(201 160 80 / 0.2);
+  color: var(--gilt-ink);
+}
+
+.o-state.cooking::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ox);
+}
+
+.o-state.ready {
+  border-color: var(--ox);
+  background: var(--ox);
+  color: var(--on-ox);
+  padding-left: 6px;
+}
+
+.o-lines li.queued .o-name > span:first-child {
+  color: var(--ink-2);
+}
+
+@keyframes state-in {
   from {
     opacity: 0;
-    transform: scale(0.6);
+    transform: scale(0.7);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .o-ready {
+  .o-state {
     animation: none;
   }
 }
