@@ -173,6 +173,8 @@ export function seed(newId: (bytes?: number) => string): Omit<Db, 'version'> {
         spicy: false,
         popular: false,
         available: true,
+        halfPrice: null,
+        drink: false,
         photo,
         stockPhoto: photo,
       };
@@ -187,9 +189,17 @@ export function seed(newId: (bytes?: number) => string): Omit<Db, 'version'> {
       tagline: 'Restaurant & Bar · Punjabi, Mughlai & Chinese',
       address: 'La Capital Hotel, 1st floor · Opposite the Ferry Point, M G Road, Panjim',
       currency: '₹',
+      upiId: '',
     },
-    tables: Array.from({ length: 12 }, (_, i) => ({ id: newId(5), name: `Table ${i + 1}`, token: newId(9) })),
+    tables: Array.from({ length: 12 }, (_, i) => ({
+      id: newId(5),
+      name: `Table ${i + 1}`,
+      token: newId(9),
+      billId: newId(6),
+      billOpenedAt: new Date().toISOString(),
+    })),
     items,
     orders: [],
+    bills: [],
   };
 }

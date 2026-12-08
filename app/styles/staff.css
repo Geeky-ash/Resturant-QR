@@ -488,6 +488,242 @@
   color: var(--error);
 }
 
+.k-print-btn {
+  min-height: 50px;
+  padding: 0 16px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-2);
+  font-weight: 520;
+  transition: border-color 0.2s;
+}
+
+.k-print-btn:hover {
+  border-color: var(--gilt-ink);
+}
+
+.k-portion {
+  padding: 1px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--gilt-ink);
+  color: var(--gilt-ink);
+  font-size: 0.74rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* half portions are the easy one to miss on a busy pass */
+.k-portion.half {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper);
+}
+
+.k-drink {
+  padding: 1px 7px;
+  border-radius: 4px;
+  background: var(--glass);
+  color: var(--gilt-hi);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.k-awake {
+  font-size: 0.8rem;
+  color: var(--fg-3);
+}
+
+.k-awake.on {
+  color: var(--gilt-hi);
+}
+
+/* ---------- the printed kitchen ticket (80mm thermal roll) ---------- */
+
+.k-slip {
+  display: none;
+}
+
+@page ticket {
+  size: 80mm auto;
+  margin: 3mm 4mm;
+}
+
+@media print {
+  html,
+  body {
+    background: #fff !important;
+  }
+
+  .k-shell {
+    min-height: 0;
+    padding: 0;
+  }
+
+  .k-shell > :not(.k-slip) {
+    display: none !important;
+  }
+
+  .k-slip {
+    page: ticket;
+    display: block;
+    width: 72mm;
+    color: #000;
+    background: #fff;
+    font: 11pt/1.35 'Jost', system-ui, sans-serif;
+  }
+
+  .k-slip-name {
+    text-align: center;
+    font-size: 9pt;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .k-slip-table {
+    text-align: center;
+    font-size: 22pt;
+    font-weight: 700;
+    line-height: 1.1;
+  }
+
+  .k-slip-meta {
+    text-align: center;
+    padding-bottom: 2mm;
+    border-bottom: 1px dashed #000;
+  }
+
+  .k-slip table {
+    width: 100%;
+    margin: 2mm 0;
+    border-collapse: collapse;
+    font-size: 13pt;
+  }
+
+  .k-slip td {
+    padding: 1mm 0;
+    vertical-align: top;
+  }
+
+  .k-slip td.q {
+    width: 12mm;
+    font-weight: 700;
+  }
+
+  .k-slip-note {
+    padding: 2mm 0;
+    border-top: 1px dashed #000;
+    font-weight: 600;
+  }
+
+  .k-slip-foot {
+    padding-top: 2mm;
+    border-top: 1px dashed #000;
+    font-size: 8pt;
+    text-align: center;
+  }
+}
+
+/* ---------- bills: shared by the kitchen sheet and the admin tab ---------- */
+
+.bills {
+  display: grid;
+  gap: 14px;
+}
+
+.bills-open {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 12px;
+}
+
+.bill-card {
+  display: grid;
+  gap: 8px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--paper-2, transparent);
+}
+
+.bill-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.bill-head strong {
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: 1.3rem;
+}
+
+.bill-total {
+  font-weight: 600;
+  font-size: 1.2rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.bill-meta {
+  color: var(--ink-2);
+  font-size: 0.9rem;
+}
+
+.bill-cooking {
+  color: var(--ox);
+}
+
+.bill-pay {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.bill-mark {
+  justify-self: start;
+}
+
+.bills-empty {
+  color: var(--ink-2);
+}
+
+.bills-note {
+  color: var(--ink-3);
+  font-size: 0.86rem;
+}
+
+.bills-sub {
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: 1.25rem;
+  margin-top: 6px;
+}
+
+.bills-closed {
+  display: grid;
+}
+
+.bills-closed li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 16px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.95rem;
+}
+
+.bills-closed li span:nth-child(2) {
+  color: var(--ink-2);
+}
+
+.bills-closed b {
+  font-variant-numeric: tabular-nums;
+}
+
 @media (max-width: 900px) {
   .k-board {
     grid-template-columns: 1fr;
@@ -1231,4 +1467,114 @@ code {
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;
   }
+}
+
+/* ---------- admin: sales ---------- */
+
+.a-tag {
+  padding: 1px 7px;
+  border-radius: 4px;
+  background: var(--glass);
+  color: var(--gilt-hi);
+  font-family: var(--sans);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.r-dates input {
+  min-height: 40px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--paper-hi);
+  color: var(--ink);
+  font: inherit;
+}
+
+.r-dates > span {
+  color: var(--ink-2);
+}
+
+.r-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr));
+  gap: 22px 28px;
+  align-items: start;
+}
+
+.r-block {
+  display: grid;
+  gap: 12px;
+}
+
+.r-block h2 {
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: 1.45rem;
+}
+
+.r-block h2:not(:first-child) {
+  margin-top: 14px;
+}
+
+.r-table {
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--paper-hi);
+}
+
+.r-bar-cell {
+  position: relative;
+  min-width: 130px;
+}
+
+.r-bar-cell span:last-child {
+  position: relative;
+}
+
+/* revenue drawn as a gilt rule behind the figure */
+.r-bar {
+  position: absolute;
+  right: 0;
+  bottom: 6px;
+  height: 3px;
+  max-width: 100%;
+  border-radius: 2px;
+  background: var(--gilt);
+}
+
+.r-seg {
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.r-seg button {
+  flex: none;
+  white-space: nowrap;
+}
+
+.r-table th,
+.r-table td {
+  white-space: nowrap;
+}
+
+.r-table td:first-child {
+  white-space: normal;
+}
+
+.bill-pay-q {
+  align-self: center;
+  margin-right: 4px;
+  color: var(--ink-2);
+  font-size: 0.9rem;
+}
+
+/* let wide rows (period buttons, tables) scroll or wrap instead of widening the page */
+.a-section > * {
+  min-width: 0;
 }

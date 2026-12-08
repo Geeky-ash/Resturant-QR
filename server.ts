@@ -5,7 +5,7 @@ import http from 'node:http';
 import express from 'express';
 import next from 'next';
 import { Server } from 'socket.io';
-import { createApi, isStaff, publicBase, STAFF_PIN } from './server/api';
+import { createApi, isStaff, publicBase, STAFF_PIN, KITCHEN_PIN } from './server/api';
 import { initStore, getDb, flush, tableByToken, readUpload, usingPostgres } from './server/store';
 
 const dev = process.env.npm_lifecycle_event === 'dev';
@@ -58,6 +58,11 @@ async function main() {
       const table = tableByToken(tableToken);
       if (order && table && order.tableId === table.id) socket.join(`order:${order.id}`);
     });
+    // A guest's phone hears about its own table only: the bill, and staff answering a call.
+    socket.on('table', ({ tableToken } = {}) => {
+      const table = tableByToken(tableToken);
+      if (table) socket.join(`table:${table.id}`);
+    });
   });
 
   server.listen(port, host, () => {
@@ -65,7 +70,7 @@ async function main() {
     const pin = process.env.STAFF_PIN ? 'from STAFF_PIN' : `${STAFF_PIN}, set STAFF_PIN before going live`;
     console.log(`\n  Vinanti ordering ${dev ? '(dev)' : ''} on http://localhost:${port}`);
     console.log(`  Admin     ${base}/admin   (PIN ${pin})`);
-    console.log(`  Kitchen   ${base}/kitchen`);
+    console.log(`  Kitchen   ${base}/kitchen   (${KITCHEN_PIN ? 'its own PIN from KITCHEN_PIN' : 'owner PIN; set KITCHEN_PIN for a kitchen-only PIN'})`);
     console.log(`  QR codes point at ${base}/t/<table>`);
     console.log(`  Data      ${usingPostgres ? 'Postgres (DATABASE_URL)' : 'JSON file in DATA_DIR'}\n`);
   });

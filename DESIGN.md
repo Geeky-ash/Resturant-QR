@@ -228,6 +228,19 @@ Paper Light fill, ink text, 8px corners, a hairline border that turns gilt-ink w
 ### Seal Press (signature)
 Placing an order shows a small arched label, "Sent to the kitchen", with the order number, table and total underneath. An oxblood seal with a tick stamps onto its lower edge. Then the page moves to the tracker after 1.5s (0.6s with reduced motion).
 
+### Table bill
+The same arched paper label as the tracker. "Your bill" in the display face, the total under it in large oxblood serif, then the table and order count on one plain line (no ribbon above the heading). Each order is a round with a hairline above it. The UPI Pay button is the one oxblood action; the QR sits on white in a gilt-edged square so any phone can read it. Once staff close the table, an oxblood seal stamps on a "Thank you" label.
+
+### Portions and the bar
+- Dishes with a half portion show "₹X half · ₹Y full". Their Add button opens the dish sheet, which has one row and stepper per portion.
+- Drinks carry no veg mark. Sections made only of drinks come after the food, under a gilt "From the bar" heading set between two rules on the glass.
+- On kitchen tickets, a half portion gets a solid ink pill and a full portion an outlined one, so a half stands out on a busy pass. Drinks get a small glass "Bar" tag.
+
+### Staff bills and sales
+- **Bill cards:** paper-2 cards in a grid. "Mark paid and close table" turns into Paid by: Cash / UPI / Card.
+- **Sales:** period buttons use the existing segmented control (it scrolls sideways on phones). Below them, stat tiles and ledger tables. Revenue by day is drawn as a thin gilt rule behind each figure, not as a chart.
+- **Printed ticket:** black on white, 72mm wide, named `@page ticket` (80mm roll). It has the table in large bold type, dashed rules between parts, and nothing from the screen design.
+
 ## Do's and Don'ts
 
 ### Do:

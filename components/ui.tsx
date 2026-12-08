@@ -191,15 +191,19 @@ export function Notice({ title, body, children }: { title: string; body?: string
   );
 }
 
-/** Kitchen and admin sit behind the staff PIN. */
-export function StaffGate({ children, title }: { children: ReactNode; title: string }) {
+/**
+ * Kitchen and admin sit behind a staff PIN. The owner's PIN opens both; the kitchen PIN
+ * (when one is set) opens only the kitchen board, so admin asks for the owner's.
+ */
+export function StaffGate({ children, title, owner = false }: { children: ReactNode; title: string; owner?: boolean }) {
   const [authed, setAuthed] = useState<boolean | null>(null);
   const [pin, setPin] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const allowed = () => Boolean(staff.get()) && (!owner || staff.role() === 'admin');
 
   useEffect(() => {
-    setAuthed(Boolean(staff.get()));
+    setAuthed(allowed());
     const onLogout = () => setAuthed(false);
     window.addEventListener('vinanti:logout', onLogout);
     return () => window.removeEventListener('vinanti:logout', onLogout);
@@ -213,8 +217,13 @@ export function StaffGate({ children, title }: { children: ReactNode; title: str
     setBusy(true);
     setError('');
     try {
-      const { token } = await api<{ token: string }>('/api/staff/login', { method: 'POST', body: { pin } });
-      staff.set(token);
+      const { token, role } = await api<{ token: string; role: 'admin' | 'kitchen' }>('/api/staff/login', { method: 'POST', body: { pin } });
+      if (owner && role !== 'admin') {
+        setError('That PIN opens the kitchen board only. Enter the owner’s PIN.');
+        setPin('');
+        return;
+      }
+      staff.set(token, role);
       setAuthed(true);
     } catch (err) {
       setError((err as Error).message);
@@ -228,7 +237,9 @@ export function StaffGate({ children, title }: { children: ReactNode; title: str
     <main className="gate">
       <form onSubmit={submit} className="gate-card paper">
         <h1>{title}</h1>
-        <p className="muted">Staff only. Enter the PIN to continue.</p>
+        <p className="muted">
+          {owner && staff.get() ? 'You’re signed in with the kitchen PIN. Admin needs the owner’s PIN.' : 'Staff only. Enter the PIN to continue.'}
+        </p>
         <label className="field">
           <span>PIN</span>
           <input autoFocus inputMode="numeric" autoComplete="off" type="password" value={pin} onChange={(e) => setPin(e.target.value)} />

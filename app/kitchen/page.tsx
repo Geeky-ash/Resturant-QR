@@ -2,9 +2,10 @@
 
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
-import { api, chime, clockTime, connect, minutesSince, pad, waitLabel } from '@/lib/client';
-import type { Order, OrderStatus, WaiterCall } from '@/lib/types';
-import { DietMark, Icon, StaffGate, logout } from '@/components/ui';
+import { api, chime, clockTime, connect, lineName, minutesSince, pad, staff, waitLabel } from '@/lib/client';
+import type { Order, OrderStatus, StaffRole, WaiterCall } from '@/lib/types';
+import { DietMark, Icon, Sheet, SheetHead, StaffGate, logout } from '@/components/ui';
+import { Bills } from '@/components/Bills';
 
 const COLUMNS: { key: OrderStatus; title: string; action: string; next: OrderStatus }[] = [
   { key: 'new', title: 'New', action: 'Start cooking', next: 'preparing' },
@@ -18,12 +19,46 @@ const CALL_LABEL: Record<WaiterCall['reason'], string> = {
   water: 'wants water',
 };
 
+type Boot = { orders: Order[]; calls: WaiterCall[]; role: StaffRole; restaurant: { name: string; currency: string } };
+
 export default function KitchenPage() {
   return (
     <StaffGate title="Kitchen board">
       <Board />
     </StaffGate>
   );
+}
+
+/** Keeps a tablet's screen from sleeping while the board is open. Browsers drop the lock when the tab hides, so ask again on return. */
+function useWakeLock() {
+  const [awake, setAwake] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (!('wakeLock' in navigator)) return;
+    let lock: WakeLockSentinel | null = null;
+    let gone = false;
+    const take = async () => {
+      if (document.visibilityState !== 'visible' || (lock && !lock.released)) return;
+      try {
+        lock = await navigator.wakeLock.request('screen');
+        if (gone) return void lock.release();
+        setAwake(true);
+        lock.addEventListener('release', () => setAwake(false));
+      } catch {
+        setAwake(false);
+      }
+    };
+    take();
+    document.addEventListener('visibilitychange', take);
+    // Some browsers refuse until the page is touched once.
+    window.addEventListener('pointerdown', take);
+    return () => {
+      gone = true;
+      document.removeEventListener('visibilitychange', take);
+      window.removeEventListener('pointerdown', take);
+      lock?.release().catch(() => {});
+    };
+  }, []);
+  return awake;
 }
 
 function Board() {
@@ -34,14 +69,25 @@ function Board() {
   const [now, setNow] = useState(() => Date.now());
   const [fresh, setFresh] = useState<Set<string>>(() => new Set());
   const [error, setError] = useState('');
+  const [billsOpen, setBillsOpen] = useState(false);
+  const [printing, setPrinting] = useState<Order | null>(null);
+  const [restaurant, setRestaurant] = useState({ name: '', currency: '₹' });
+  const [role, setRole] = useState<StaffRole | null>(null);
+  const awake = useWakeLock();
   const soundRef = useRef(sound);
   soundRef.current = sound;
 
   useEffect(() => {
     setSound(localStorage.getItem('vinanti.sound') !== 'off');
+    setRole(staff.role());
     const load = () =>
-      api<{ orders: Order[] }>('/api/staff/bootstrap', { auth: true })
-        .then((d) => setOrders(d.orders))
+      api<Boot>('/api/staff/bootstrap', { auth: true })
+        .then((d) => {
+          setOrders(d.orders);
+          setCalls(d.calls.sort((a, b) => Date.parse(b.at) - Date.parse(a.at)));
+          setRestaurant(d.restaurant);
+          setRole(d.role);
+        })
         .catch((e) => setError(e.message));
     const socket = connect({ asStaff: true });
     socket.on('connect', () => {
@@ -65,15 +111,29 @@ function Board() {
     });
     socket.on('order:update', (o: Order) => setOrders((list) => list.map((x) => (x.id === o.id ? o : x))));
     socket.on('waiter:call', (c: WaiterCall) => {
-      setCalls((list) => [c, ...list].slice(0, 6));
+      setCalls((list) => [c, ...list.filter((x) => x.id !== c.id)]);
       if (soundRef.current) chime();
     });
+    // Answered on another screen.
+    socket.on('call:done', ({ id }: { id: string }) => setCalls((list) => list.filter((x) => x.id !== id)));
     const tick = setInterval(() => setNow(Date.now()), 20_000);
     return () => {
       socket.disconnect();
       clearInterval(tick);
     };
   }, []);
+
+  // Print one ticket: render it into the print-only slip, then open the print dialog.
+  useEffect(() => {
+    if (!printing) return;
+    const done = () => setPrinting(null);
+    window.addEventListener('afterprint', done, { once: true });
+    const t = setTimeout(() => window.print(), 50);
+    return () => {
+      clearTimeout(t);
+      window.removeEventListener('afterprint', done);
+    };
+  }, [printing]);
 
   async function move(order: Order, status: OrderStatus) {
     setOrders((list) => list.map((x) => (x.id === order.id ? { ...x, status } : x)));
@@ -82,6 +142,15 @@ function Board() {
     } catch (e) {
       setError((e as Error).message);
       setOrders((list) => list.map((x) => (x.id === order.id ? order : x)));
+    }
+  }
+
+  async function answer(call: WaiterCall) {
+    setCalls((l) => l.filter((x) => x.id !== call.id));
+    try {
+      await api(`/api/staff/calls/${call.id}/done`, { method: 'POST', auth: true });
+    } catch (e) {
+      setError((e as Error).message);
     }
   }
 
@@ -100,6 +169,11 @@ function Board() {
         <div className="k-brand">
           <h1>Kitchen</h1>
           <span className={`live ${live ? 'on' : ''}`}>{live ? 'Live' : 'Offline'}</span>
+          {awake !== null && (
+            <span className={`k-awake ${awake ? 'on' : ''}`} title={awake ? 'This screen won’t go to sleep while the board is open' : 'Tap the board once to keep the screen on'}>
+              {awake ? 'Screen stays on' : 'Screen may sleep'}
+            </span>
+          )}
         </div>
         <div className="k-stats">
           {COLUMNS.map((c) => (
@@ -109,12 +183,17 @@ function Board() {
           ))}
         </div>
         <div className="k-actions">
+          <button className="k-btn" onClick={() => setBillsOpen(true)}>
+            <Icon name="receipt" size={17} /> Bills
+          </button>
           <button className={`k-btn ${sound ? 'on' : ''}`} onClick={toggleSound} aria-pressed={sound}>
             <Icon name={sound ? 'sound' : 'mute'} size={17} /> Sound {sound ? 'on' : 'off'}
           </button>
-          <Link className="k-btn" href="/admin">
-            Admin
-          </Link>
+          {role === 'admin' && (
+            <Link className="k-btn" href="/admin">
+              Admin
+            </Link>
+          )}
           <button className="k-btn" onClick={logout}>
             <Icon name="lock" size={17} /> Lock
           </button>
@@ -134,7 +213,9 @@ function Board() {
               <p>
                 <b>{c.tableName}</b> {CALL_LABEL[c.reason]} <time>{clockTime(c.at)}</time>
               </p>
-              <button onClick={() => setCalls((l) => l.filter((x) => x.id !== c.id))}>Done</button>
+              <button onClick={() => answer(c)} aria-label={`Done: tell ${c.tableName} someone is coming`}>
+                Done
+              </button>
             </li>
           ))}
         </ul>
@@ -163,10 +244,11 @@ function Board() {
                     </header>
                     <ul>
                       {o.lines.map((l) => (
-                        <li key={l.itemId}>
+                        <li key={`${l.itemId}-${l.portion ?? ''}`}>
                           <b>{l.qty}</b>
-                          <DietMark veg={l.veg} />
+                          {l.drink ? <span className="k-drink">Bar</span> : <DietMark veg={l.veg} />}
                           {l.name}
+                          {l.portion && <span className={`k-portion ${l.portion}`}>{l.portion}</span>}
                         </li>
                       ))}
                     </ul>
@@ -178,6 +260,9 @@ function Board() {
                     <footer>
                       <button className="k-go" onClick={() => move(o, col.next)}>
                         {col.action}
+                      </button>
+                      <button className="k-print-btn" onClick={() => setPrinting(o)} aria-label={`Print ticket #${pad(o.number)}`}>
+                        Print
                       </button>
                       {col.key === 'new' && (
                         <button
@@ -195,6 +280,40 @@ function Board() {
           );
         })}
       </div>
+
+      <Sheet open={billsOpen} onClose={() => setBillsOpen(false)} title="Bills" className="paper wide">
+        <div className="sheet-body">
+          <SheetHead title="Bills" onClose={() => setBillsOpen(false)} />
+          <Bills cur={restaurant.currency} />
+        </div>
+      </Sheet>
+
+      {printing && <TicketSlip order={printing} restaurant={restaurant.name} />}
     </div>
+  );
+}
+
+/** An 80mm kitchen ticket. Hidden on screen; the only thing on the page when printing. */
+function TicketSlip({ order, restaurant }: { order: Order; restaurant: string }) {
+  return (
+    <section className="k-slip" aria-hidden>
+      <p className="k-slip-name">{restaurant}</p>
+      <p className="k-slip-table">{order.tableName}</p>
+      <p className="k-slip-meta">
+        Order #{pad(order.number)} · {clockTime(order.createdAt)}
+      </p>
+      <table>
+        <tbody>
+          {order.lines.map((l) => (
+            <tr key={`${l.itemId}-${l.portion ?? ''}`}>
+              <td className="q">{l.qty}×</td>
+              <td>{lineName(l)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {order.note && <p className="k-slip-note">Note: {order.note}</p>}
+      <p className="k-slip-foot">Printed {clockTime(new Date().toISOString())}</p>
+    </section>
   );
 }

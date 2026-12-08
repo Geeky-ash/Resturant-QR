@@ -1,15 +1,29 @@
 'use client';
 
 import { io, type Socket } from 'socket.io-client';
-import type { OrderStatus } from './types';
+import type { OrderLine, OrderStatus, PayMethod, StaffRole } from './types';
 
 const TOKEN_KEY = 'vinanti.staff';
+const ROLE_KEY = 'vinanti.role';
 
 export const staff = {
   get: () => (typeof window === 'undefined' ? null : localStorage.getItem(TOKEN_KEY)),
-  set: (t: string) => localStorage.setItem(TOKEN_KEY, t),
-  clear: () => localStorage.removeItem(TOKEN_KEY),
+  /** Which PIN signed in. The server checks every request; this only shapes the screens. */
+  role: (): StaffRole | null => (typeof window === 'undefined' ? null : (localStorage.getItem(ROLE_KEY) as StaffRole | null) ?? 'admin'),
+  set: (t: string, role: StaffRole) => {
+    localStorage.setItem(TOKEN_KEY, t);
+    localStorage.setItem(ROLE_KEY, role);
+  },
+  clear: () => {
+    localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(ROLE_KEY);
+  },
 };
+
+/** "Butter Chicken (half)" for portioned lines, the plain name otherwise. */
+export const lineName = (l: Pick<OrderLine, 'name' | 'portion'>) => (l.portion ? `${l.name} (${l.portion})` : l.name);
+
+export const METHOD_LABEL: Record<PayMethod, string> = { cash: 'Cash', upi: 'UPI', card: 'Card' };
 
 export class ApiError extends Error {
   constructor(message: string, public status: number) {

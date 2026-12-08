@@ -2,19 +2,20 @@
 
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
-import { api, clockTime, connect, money, pad, STATUS_LABEL } from '@/lib/client';
-import type { Item, MenuPayload, Order, OrderStatus, Restaurant, Table } from '@/lib/types';
+import { api, clockTime, connect, lineName, METHOD_LABEL, money, pad, staff, STATUS_LABEL } from '@/lib/client';
+import type { Item, MenuPayload, Order, OrderStatus, Restaurant, SalesReport, Table } from '@/lib/types';
 import { DietMark, DishPhoto, Icon, Sheet, SheetHead, StaffGate, logout } from '@/components/ui';
+import { Bills } from '@/components/Bills';
 
-type Boot = MenuPayload & { tables: Table[]; orders: Order[]; publicBase: string };
+type Boot = MenuPayload & { tables: Table[]; orders: Order[]; publicBase: string; today: string };
 type Run = (fn: () => Promise<unknown>) => Promise<boolean>;
 
-const TABS = ['Orders', 'Menu', 'Tables & QR', 'Settings'] as const;
+const TABS = ['Orders', 'Bills', 'Sales', 'Menu', 'Tables & QR', 'Settings'] as const;
 type Tab = (typeof TABS)[number];
 
 export default function AdminPage() {
   return (
-    <StaffGate title="Vinanti admin">
+    <StaffGate title="Vinanti admin" owner>
       <Dashboard />
     </StaffGate>
   );
@@ -86,6 +87,12 @@ function Dashboard() {
       )}
 
       {tab === 'Orders' && <Orders orders={data.orders} cur={cur} run={run} />}
+      {tab === 'Bills' && (
+        <section className="a-section">
+          <Bills cur={cur} />
+        </section>
+      )}
+      {tab === 'Sales' && <Sales today={data.today} cur={cur} />}
       {tab === 'Menu' && <MenuEditor data={data} cur={cur} run={run} />}
       {tab === 'Tables & QR' && <Tables data={data} run={run} />}
       {tab === 'Settings' && <Settings restaurant={data.restaurant} run={run} />}
@@ -152,7 +159,7 @@ function Orders({ orders, cur, run }: { orders: Order[]; cur: string; run: Run }
                   <td>#{pad(o.number)}</td>
                   <td>{o.tableName}</td>
                   <td className="a-items">
-                    {o.lines.map((l) => `${l.qty}× ${l.name}`).join(', ')}
+                    {o.lines.map((l) => `${l.qty}× ${lineName(l)}`).join(', ')}
                     {o.note && <span className="a-note">“{o.note}”</span>}
                   </td>
                   <td className="muted">{clockTime(o.createdAt)}</td>
@@ -192,8 +199,8 @@ function Stat({ label, value }: { label: string; value: string | number }) {
 
 // ---------------- Menu ----------------
 
-type Draft = Omit<Item, 'id' | 'price' | 'photo' | 'stockPhoto'> & { id?: string; price: string | number };
-const EMPTY: Draft = { name: '', category: '', price: '', description: '', veg: true, spicy: false, popular: false, available: true };
+type Draft = Omit<Item, 'id' | 'price' | 'halfPrice' | 'photo' | 'stockPhoto'> & { id?: string; price: string | number; halfPrice: string | number | null };
+const EMPTY: Draft = { name: '', category: '', price: '', halfPrice: '', description: '', veg: true, spicy: false, popular: false, available: true, drink: false };
 
 function MenuEditor({ data, cur, run }: { data: Boot; cur: string; run: Run }) {
   const [editingId, setEditingId] = useState<string | 'new' | null>(null);
@@ -202,7 +209,8 @@ function MenuEditor({ data, cur, run }: { data: Boot; cur: string; run: Run }) {
 
   const save = (draft: Draft) =>
     run(async () => {
-      const body = { ...draft, price: Number(draft.price) };
+      const half = draft.halfPrice === null || draft.halfPrice === '' ? null : Number(draft.halfPrice);
+      const body = { ...draft, price: Number(draft.price), halfPrice: half };
       if (draft.id) await api(`/api/staff/items/${draft.id}`, { method: 'PUT', body, auth: true });
       else {
         const created = await api<Item>('/api/staff/items', { method: 'POST', body, auth: true });
@@ -270,10 +278,13 @@ function MenuEditor({ data, cur, run }: { data: Boot; cur: string; run: Run }) {
                   <button className="a-dish-main" onClick={() => setEditingId(item.id)}>
                     <DishPhoto photo={item.photo} name={item.name} className="thumb" />
                     <span className="a-dish-name">
-                      <DietMark veg={item.veg} />
+                      {!item.drink && <DietMark veg={item.veg} />}
                       {item.name}
+                      {item.drink && <span className="a-tag">Bar</span>}
                     </span>
-                    <span className="muted">{money(item.price, cur)}</span>
+                    <span className="muted">
+                      {item.halfPrice !== null ? `${money(item.halfPrice, cur)} / ${money(item.price, cur)}` : money(item.price, cur)}
+                    </span>
                   </button>
                   <label className="switch">
                     <input type="checkbox" checked={item.available} onChange={() => toggle(item)} />
@@ -391,8 +402,12 @@ function ItemForm({
           </datalist>
         </label>
         <label className="field">
-          <span>Price ({cur})</span>
+          <span>{form.halfPrice ? 'Full price' : 'Price'} ({cur})</span>
           <input required type="number" min="0" step="any" inputMode="decimal" value={form.price} onChange={set('price')} />
+        </label>
+        <label className="field">
+          <span>Half portion price ({cur})</span>
+          <input type="number" min="0" step="any" inputMode="decimal" value={form.halfPrice ?? ''} onChange={set('halfPrice')} placeholder="Leave empty if there’s no half" />
         </label>
       </div>
       <label className="field">
@@ -401,8 +416,13 @@ function ItemForm({
       </label>
       <div className="checks">
         <label>
-          <input type="checkbox" checked={form.veg} onChange={set('veg')} /> Vegetarian
+          <input type="checkbox" checked={form.drink} onChange={set('drink')} /> Drink (bar menu)
         </label>
+        {!form.drink && (
+          <label>
+            <input type="checkbox" checked={form.veg} onChange={set('veg')} /> Vegetarian
+          </label>
+        )}
         <label>
           <input type="checkbox" checked={form.spicy} onChange={set('spicy')} /> Hot
         </label>
@@ -543,13 +563,193 @@ function Settings({ restaurant, run }: { restaurant: Restaurant; run: Run }) {
           <span>Currency symbol</span>
           <input maxLength={4} value={form.currency} onChange={set('currency')} />
         </label>
+        <label className="field">
+          <span>UPI ID for table bills</span>
+          <input maxLength={80} value={form.upiId} onChange={set('upiId')} placeholder="e.g. vinanti@okicici" autoCapitalize="off" spellCheck={false} />
+          <small className="muted">
+            Guests see a Pay button and a QR for their exact bill. Leave empty to hide it. Always check the money has arrived before closing a table.
+          </small>
+        </label>
         <div className="form-actions">
           <button className="btn-primary">{saved ? 'Saved' : 'Save'}</button>
         </div>
         <p className="muted small">
-          The staff PIN is set with the <code>STAFF_PIN</code> environment variable on the server.
+          PINs are set on the server: <code>STAFF_PIN</code> opens everything, and <code>KITCHEN_PIN</code>, if set, opens only the kitchen board and
+          bills.
         </p>
       </form>
+    </section>
+  );
+}
+
+// ---------------- Sales ----------------
+
+/** Calendar maths on YYYY-MM-DD strings, done in UTC so no timezone can shift the day. */
+const shiftDay = (day: string, by: number) => {
+  const d = new Date(`${day}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + by);
+  return d.toISOString().slice(0, 10);
+};
+const dayLabel = (day: string) =>
+  new Date(`${day}T00:00:00Z`).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+
+function Sales({ today, cur }: { today: string; cur: string }) {
+  const presets = [
+    ['Today', today, today],
+    ['Yesterday', shiftDay(today, -1), shiftDay(today, -1)],
+    ['Last 7 days', shiftDay(today, -6), today],
+    ['This month', `${today.slice(0, 8)}01`, today],
+    ['Last 30 days', shiftDay(today, -29), today],
+  ] as const;
+  const [range, setRange] = useState({ from: shiftDay(today, -6), to: today });
+  const [report, setReport] = useState<SalesReport | null>(null);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const query = `from=${range.from}&to=${range.to}`;
+
+  useEffect(() => {
+    let stale = false;
+    setError('');
+    api<SalesReport>(`/api/staff/report?${query}`, { auth: true })
+      .then((r) => !stale && setReport(r))
+      .catch((e) => !stale && setError(e.message));
+    return () => {
+      stale = true;
+    };
+  }, [query]);
+
+  async function download() {
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/staff/report.csv?${query}`, { headers: { authorization: `Bearer ${staff.get() ?? ''}` } });
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Couldn’t make the file.');
+      const url = URL.createObjectURL(await res.blob());
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `vinanti-sales-${range.from}-to-${range.to}.csv`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const peak = Math.max(1, ...(report?.days.map((d) => d.revenue) ?? [1]));
+
+  return (
+    <section className="a-section">
+      <div className="a-bar">
+        <div className="seg r-seg" role="radiogroup" aria-label="Period">
+          {presets.map(([label, from, to]) => {
+            const on = range.from === from && range.to === to;
+            return (
+              <button key={label} role="radio" aria-checked={on} className={on ? 'active' : ''} onClick={() => setRange({ from, to })}>
+                {label}
+              </button>
+            );
+          })}
+        </div>
+        <div className="a-bar-actions r-dates">
+          <label>
+            <span className="sr-only">From</span>
+            <input type="date" value={range.from} max={range.to} onChange={(e) => e.target.value && setRange((r) => ({ ...r, from: e.target.value }))} />
+          </label>
+          <span aria-hidden>to</span>
+          <label>
+            <span className="sr-only">To</span>
+            <input type="date" value={range.to} min={range.from} max={today} onChange={(e) => e.target.value && setRange((r) => ({ ...r, to: e.target.value }))} />
+          </label>
+          <button className="btn-ghost sm" onClick={download} disabled={busy}>
+            {busy ? 'Preparing…' : 'Download CSV'}
+          </button>
+        </div>
+      </div>
+
+      {error && <p className="error">{error}</p>}
+
+      {report && (
+        <>
+          <div className="a-stats">
+            <Stat label="Revenue" value={money(report.revenue, cur)} />
+            <Stat label="Orders" value={report.orders} />
+            <Stat label="Average order" value={report.orders ? money(Math.round(report.average), cur) : '—'} />
+            <Stat label="Items sold" value={report.items} />
+          </div>
+
+          {report.orders === 0 ? (
+            <p className="a-empty">No orders in this period.</p>
+          ) : (
+            <div className="r-grid">
+              <div className="r-block">
+                <h2>Best sellers</h2>
+                <table className="a-table r-table">
+                  <thead>
+                    <tr>
+                      <th>Dish</th>
+                      <th className="num">Sold</th>
+                      <th className="num">Revenue</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {report.best.slice(0, 15).map((b) => (
+                      <tr key={b.name}>
+                        <td>{b.name}</td>
+                        <td className="num">{b.qty}</td>
+                        <td className="num">{money(b.revenue, cur)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="r-block">
+                <h2>By day</h2>
+                <table className="a-table r-table">
+                  <thead>
+                    <tr>
+                      <th>Day</th>
+                      <th className="num">Orders</th>
+                      <th className="num">Revenue</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {[...report.days].reverse().map((d) => (
+                      <tr key={d.date}>
+                        <td>{dayLabel(d.date)}</td>
+                        <td className="num">{d.orders}</td>
+                        <td className="num r-bar-cell">
+                          <span className="r-bar" style={{ width: `${(d.revenue / peak) * 100}%` }} aria-hidden />
+                          <span>{money(d.revenue, cur)}</span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+
+                {report.methods.some((m) => m.bills > 0) && (
+                  <>
+                    <h2>Paid by</h2>
+                    <table className="a-table r-table">
+                      <tbody>
+                        {report.methods.filter((m) => m.bills > 0).map((m) => (
+                          <tr key={m.method}>
+                            <td>{METHOD_LABEL[m.method]}</td>
+                            <td className="num">{m.bills === 1 ? '1 bill' : `${m.bills} bills`}</td>
+                            <td className="num">{money(m.total, cur)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </>
+                )}
+              </div>
+            </div>
+          )}
+          <p className="muted small">Cancelled orders are left out. Days follow the restaurant’s clock.</p>
+        </>
+      )}
     </section>
   );
 }

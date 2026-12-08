@@ -20,6 +20,26 @@ const VERSION = 2;
 
 export const newId = (bytes = 6) => crypto.randomBytes(bytes).toString('base64url');
 
+/**
+ * Fill in fields added after data was first saved (portions, drinks, bills, UPI), so older
+ * saved data keeps working. Orders placed before bills existed belong to no open bill.
+ */
+function normalize(db: Db): Db {
+  const now = new Date().toISOString();
+  db.restaurant.upiId ??= '';
+  db.bills ??= [];
+  for (const i of db.items) {
+    i.halfPrice ??= null;
+    i.drink ??= false;
+  }
+  for (const t of db.tables) {
+    t.billId ??= newId(6);
+    t.billOpenedAt ??= now;
+  }
+  for (const o of db.orders) o.billId ??= 'before-bills';
+  return db;
+}
+
 // The custom server and Next's server bundle load this module separately; keeping the
 // state on globalThis makes them share one in-memory copy.
 type State = {
@@ -48,11 +68,16 @@ function loadFile(): Db {
   fs.mkdirSync(UPLOAD_DIR, { recursive: true });
   if (fs.existsSync(FILE)) {
     const saved = JSON.parse(fs.readFileSync(FILE, 'utf8')) as Db;
-    if (saved.version === VERSION) return saved;
+    if (saved.version === VERSION) {
+      const before = JSON.stringify(saved);
+      normalize(saved);
+      if (JSON.stringify(saved) !== before) writeFile(saved);
+      return saved;
+    }
     // Older layout from before the Vinanti rebuild: keep it next to the new file rather than delete it.
     fs.renameSync(FILE, path.join(DATA_DIR, `db.v${saved.version ?? 1}.backup.json`));
   }
-  const db: Db = { version: VERSION, ...seed(newId) };
+  const db = normalize({ version: VERSION, ...seed(newId) });
   writeFile(db);
   return db;
 }
@@ -105,7 +130,7 @@ async function loadPostgres(pool: Pool): Promise<State> {
   let db: Db;
   if (saved && saved.version === VERSION) {
     const orders = await pool.query<{ data: Order }>('select data from vinanti_orders order by created_at, id');
-    db = { ...saved, orders: orders.rows.map((r) => r.data) };
+    db = { ...saved, orders: orders.rows.map((r) => r.data) } as Db;
   } else {
     if (saved) console.warn(`Saved data is layout v${saved.version}; starting fresh. The old row stays in vinanti_state as id 0.`);
     if (saved) await pool.query('insert into vinanti_state (id, data) values (0, $1) on conflict (id) do update set data = excluded.data', [saved]);
@@ -113,9 +138,11 @@ async function loadPostgres(pool: Pool): Promise<State> {
   }
   const state: State = { db, pool, savedOrders: new Map(), uploads: new Map() };
   if (saved && saved.version === VERSION) {
+    // Remember what the database holds before filling in new fields, so the next save writes them.
     state.savedState = stateOf(db);
     for (const o of db.orders) state.savedOrders!.set(o.id, JSON.stringify(o));
   }
+  normalize(db);
   return state;
 }
 
@@ -199,7 +226,8 @@ export async function initStore(): Promise<void> {
   const pool = makePool();
   const state = await loadPostgres(pool);
   g.__vinantiStore = state;
-  if (state.savedState === undefined) await savePostgres(state); // first run: store the seeded menu
+  // First run stores the seeded menu; an upgrade stores the newly filled-in fields.
+  await savePostgres(state);
   console.log(`  Data: Postgres (${state.db.items.length} dishes, ${state.db.orders.length} orders)`);
 }
 

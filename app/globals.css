@@ -296,6 +296,7 @@ textarea {
   border-color: var(--gilt);
 }
 
+.btn-primary.sm,
 .btn-ghost.sm {
   min-height: 40px;
   padding: 0 16px 0 13px;

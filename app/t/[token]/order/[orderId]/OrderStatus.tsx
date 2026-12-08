@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
-import { api, clockTime, connect, money, pad } from '@/lib/client';
+import { api, clockTime, connect, lineName, money, pad } from '@/lib/client';
 import type { Order } from '@/lib/types';
 import { DietMark, Icon } from '@/components/ui';
 
@@ -88,11 +88,11 @@ export default function OrderStatus({ token, initial }: { token: string; initial
 
         <ul className="o-lines">
           {order.lines.map((l) => (
-            <li key={l.itemId}>
+            <li key={`${l.itemId}-${l.portion ?? ''}`}>
               <span className="o-qty">{l.qty}×</span>
               <span className="o-name">
-                <DietMark veg={l.veg} />
-                {l.name}
+                {!l.drink && <DietMark veg={l.veg} />}
+                {lineName(l)}
               </span>
               <span className="o-price">{money(l.price * l.qty, order.currency)}</span>
             </li>
@@ -112,9 +112,14 @@ export default function OrderStatus({ token, initial }: { token: string; initial
         )}
       </article>
 
-      <Link className="btn-ghost block" href={`/t/${token}`}>
-        Order something else
-      </Link>
+      <div className="o-after">
+        <Link className="btn-ghost block" href={`/t/${token}`}>
+          Order something else
+        </Link>
+        <Link className="btn-ghost block" href={`/t/${token}/bill`}>
+          Your table’s bill
+        </Link>
+      </div>
     </main>
   );
 }

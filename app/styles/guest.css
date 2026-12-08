@@ -1097,3 +1097,73 @@
     padding-inline: 0;
   }
 }
+
+/* ---- half and full portions ---- */
+
+.detail-portions {
+  display: grid;
+  gap: 4px;
+  margin-top: 10px;
+}
+
+.detail-portion {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.detail-portion p {
+  display: grid;
+  gap: 1px;
+}
+
+.detail-portion strong {
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: 1.2rem;
+  line-height: 1.2;
+}
+
+.detail-portion span {
+  color: var(--ink-2);
+}
+
+.detail-portions .btn-ghost {
+  min-height: 52px;
+  margin-top: 8px;
+}
+
+.sheet-line-text .portion {
+  font-family: var(--sans);
+  font-size: 0.8rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--gilt-ink);
+}
+
+/* ---- the bar's own part of the menu ---- */
+
+.g-bar-head {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 16px;
+  margin: 18px 4px 2px;
+}
+
+.g-bar-head h2 {
+  font-family: var(--display);
+  font-size: 2rem;
+  line-height: 1;
+  color: var(--gilt-hi);
+  text-align: center;
+}
+
+/* a call that staff haven't answered yet */
+.g-tag.waiting {
+  border-color: var(--gilt);
+  color: var(--gilt-hi);
+}

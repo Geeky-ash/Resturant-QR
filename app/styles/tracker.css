@@ -302,3 +302,104 @@
 .notice h1 {
   color: var(--gilt-hi);
 }
+
+.o-after {
+  display: grid;
+  gap: 10px;
+}
+
+/* ---------- the table's bill: every order of this visit on one label ---------- */
+
+.b-title {
+  font-family: var(--display);
+  font-size: 2.6rem;
+  line-height: 1;
+  color: var(--ink);
+}
+
+.b-total {
+  font-family: var(--serif);
+  font-size: 3.4rem;
+  line-height: 1;
+  color: var(--ox);
+  font-variant-numeric: lining-nums;
+}
+
+.b-empty {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  color: var(--ink-2);
+}
+
+.b-round {
+  display: grid;
+  gap: 10px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.b-round h2 {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 0.86rem;
+  font-weight: 500;
+  color: var(--ink-2);
+}
+
+.b-round h2 span:first-child {
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: 1.1rem;
+  color: var(--ink);
+}
+
+.b-pay {
+  display: grid;
+  gap: 14px;
+}
+
+.b-qr {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  margin: 0;
+  text-align: center;
+  color: var(--ink-2);
+  font-size: 0.9rem;
+}
+
+.b-qr img {
+  width: 180px;
+  height: 180px;
+  padding: 8px;
+  background: #fff;
+  border: 1px solid var(--gilt);
+  border-radius: 12px;
+}
+
+.b-paid {
+  justify-items: center;
+  text-align: center;
+  padding-top: 46px;
+}
+
+.b-paid h1 {
+  font-family: var(--display);
+  font-size: 2.8rem;
+  line-height: 1;
+  color: var(--ox);
+}
+
+.b-paid-seal {
+  width: 92px;
+  height: 92px;
+  animation: press 0.7s var(--ease) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .b-paid-seal {
+    animation: none;
+  }
+}

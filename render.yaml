@@ -23,3 +23,6 @@ services:
         sync: false
       - key: STAFF_PIN
         sync: false
+      # Optional: a second PIN that opens only the kitchen board (orders, calls, bills), not admin.
+      - key: KITCHEN_PIN
+        sync: false

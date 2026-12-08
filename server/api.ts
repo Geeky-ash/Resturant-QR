@@ -4,11 +4,17 @@ import express, { type Request, type Response, type NextFunction } from 'express
 import QRCode from 'qrcode';
 import sharp from 'sharp';
 import type { Server } from 'socket.io';
-import type { Item, Order, OrderStatus, WaiterCall } from '../lib/types';
+import type { Bill, Item, OpenBill, Order, OrderStatus, PayMethod, Portion, SalesReport, StaffRole, Table, TableBill, WaiterCall } from '../lib/types';
 import { thumbSrc } from '../lib/photo';
 import { getDb, persist, newId, menuPayload, tableByToken, saveUpload, deleteUploads } from './store';
 
+/** The owner's PIN: opens everything. */
 export const STAFF_PIN = String(process.env.STAFF_PIN || '1234');
+/** Optional second PIN that opens only the kitchen board (orders, waiter calls, bills). */
+export const KITCHEN_PIN = String(process.env.KITCHEN_PIN || '').trim();
+/** Days and times in reports follow the restaurant's clock, not the server's. */
+const TIME_ZONE = process.env.RESTAURANT_TIMEZONE || 'Asia/Kolkata';
+const METHODS: PayMethod[] = ['cash', 'upi', 'card'];
 const STATUSES: OrderStatus[] = ['new', 'preparing', 'ready', 'served', 'cancelled'];
 const LIMITS = { lines: 40, qty: 20, note: 280, name: 80, desc: 240 };
 
@@ -23,8 +29,11 @@ function lanAddress() {
 export const publicBase = (port: number) =>
   (process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || `http://${lanAddress()}:${port}`).replace(/\/+$/, '');
 
-export const staffToken = () =>
-  crypto.createHmac('sha256', getDb().secret).update(`staff:${STAFF_PIN}`).digest('base64url');
+export const staffToken = (role: StaffRole) =>
+  crypto
+    .createHmac('sha256', getDb().secret)
+    .update(`staff:${role}:${role === 'admin' ? STAFF_PIN : KITCHEN_PIN}`)
+    .digest('base64url');
 
 function safeEqual(a: unknown, b: string) {
   const x = Buffer.from(String(a));
@@ -32,7 +41,21 @@ function safeEqual(a: unknown, b: string) {
   return x.length === y.length && crypto.timingSafeEqual(x, y);
 }
 
-export const isStaff = (token: unknown) => Boolean(token) && safeEqual(token, staffToken());
+export function staffRole(token: unknown): StaffRole | null {
+  if (!token) return null;
+  if (safeEqual(token, staffToken('admin'))) return 'admin';
+  if (KITCHEN_PIN && safeEqual(token, staffToken('kitchen'))) return 'kitchen';
+  return null;
+}
+
+export const isStaff = (token: unknown) => staffRole(token) !== null;
+
+/** YYYY-MM-DD in the restaurant's time zone. */
+const dayFormat = new Intl.DateTimeFormat('en-CA', { timeZone: TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit' });
+const timeFormat = new Intl.DateTimeFormat('en-GB', { timeZone: TIME_ZONE, hour: '2-digit', minute: '2-digit' });
+export const dayKey = (iso: string | Date) => dayFormat.format(new Date(iso));
+
+const portionLabel = (p?: Portion) => (p === 'half' ? ' (half)' : p === 'full' ? ' (full)' : '');
 
 const clean = (v: unknown, max: number) => String(v ?? '').trim().slice(0, max);
 const bad = (res: Response, message: string, code = 400) => res.status(code).json({ error: message });
@@ -52,8 +75,75 @@ function limited(key: string, max: number, windowMs: number) {
 
 function requireStaff(req: Request, res: Response, next: NextFunction) {
   const token = (req.get('authorization') || '').replace(/^Bearer\s+/i, '');
-  if (!isStaff(token)) return bad(res, 'Staff login required', 401);
+  const role = staffRole(token);
+  if (!role) return bad(res, 'Staff login required', 401);
+  res.locals.role = role;
   next();
+}
+
+function requireAdmin(_req: Request, res: Response, next: NextFunction) {
+  if (res.locals.role !== 'admin') return bad(res, 'This needs the owner’s PIN.', 403);
+  next();
+}
+
+/* ---------- bills ---------- */
+
+const billOrders = (table: Table) =>
+  getDb().orders.filter((o) => o.tableId === table.id && o.billId === table.billId && o.status !== 'cancelled');
+
+const sum = (orders: Order[]) => Math.round(orders.reduce((s, o) => s + o.total, 0) * 100) / 100;
+
+function upiLink(table: Table, total: number) {
+  const { upiId, name } = getDb().restaurant;
+  if (!upiId || total <= 0) return null;
+  const q = new URLSearchParams({ pa: upiId, pn: name, am: total.toFixed(2), cu: 'INR', tn: `${name} ${table.name}` });
+  return `upi://pay?${q.toString().replace(/\+/g, '%20')}`;
+}
+
+export function tableBill(table: Table): TableBill {
+  const { restaurant } = getDb();
+  const orders = billOrders(table);
+  const total = sum(orders);
+  return {
+    table: { name: table.name },
+    restaurant: { name: restaurant.name, currency: restaurant.currency },
+    billId: table.billId,
+    openedAt: table.billOpenedAt,
+    orders,
+    total,
+    upiLink: upiLink(table, total),
+  };
+}
+
+function openBills(): OpenBill[] {
+  return getDb()
+    .tables.map((t) => {
+      const orders = billOrders(t);
+      return {
+        tableId: t.id,
+        tableName: t.name,
+        billId: t.billId,
+        openedAt: orders[0]?.createdAt ?? t.billOpenedAt,
+        total: sum(orders),
+        orders: orders.length,
+        cooking: orders.filter((o) => ['new', 'preparing', 'ready'].includes(o.status)).length,
+      };
+    })
+    .filter((b) => b.orders > 0);
+}
+
+const csvCell = (v: unknown) => {
+  const text = String(v ?? '');
+  return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+};
+
+/** Every calendar day from one YYYY-MM-DD to another, at most 400. */
+function daysBetween(from: string, to: string) {
+  const out: string[] = [];
+  for (let t = Date.parse(`${from}T00:00:00Z`); t <= Date.parse(`${to}T00:00:00Z`) && out.length < 400; t += 86_400_000) {
+    out.push(new Date(t).toISOString().slice(0, 10));
+  }
+  return out;
 }
 
 /** Delete a dish's own uploaded photo (both sizes). Stock photos in /dishes are never touched. */
@@ -71,6 +161,15 @@ export function createApi(io: Server, port: number) {
     io.to(`order:${order.id}`).emit('order:update', order);
   };
   const menuChanged = () => io.emit('menu:changed');
+  const billChanged = (tableId: string) => {
+    io.to(`table:${tableId}`).emit('bill:changed');
+    io.to('staff').emit('bills:changed');
+  };
+  // Waiter calls stay open until a member of staff taps Done, so a reloaded board still shows them.
+  const openCalls = new Map<string, WaiterCall>();
+  const pruneCalls = () => {
+    for (const [id, c] of openCalls) if (Date.now() - Date.parse(c.at) > 3 * 3600_000) openCalls.delete(id);
+  };
 
   api.use(express.json({ limit: '64kb' }));
 
@@ -93,27 +192,39 @@ export function createApi(io: Server, port: number) {
     if (!Array.isArray(lines) || lines.length === 0) return bad(res, 'Your order is empty.');
     if (lines.length > LIMITS.lines) return bad(res, 'That order has too many lines.');
 
-    const merged = new Map<string, number>();
+    const merged = new Map<string, { item: Item; portion?: Portion; qty: number }>();
     for (const line of lines) {
       const qty = Number(line?.qty);
       if (!Number.isInteger(qty) || qty < 1 || qty > LIMITS.qty) return bad(res, 'Each dish can be ordered 1 to 20 times.');
       const item = db.items.find((i) => i.id === line?.itemId);
       if (!item) return bad(res, 'One of the dishes is no longer on the menu. Please refresh.', 409);
       if (!item.available) return bad(res, `${item.name} just sold out. Please remove it and try again.`, 409);
-      merged.set(item.id, Math.min((merged.get(item.id) ?? 0) + qty, LIMITS.qty));
+      if (line?.portion === 'half' && item.halfPrice === null) {
+        return bad(res, `${item.name} no longer comes as a half portion. Please refresh.`, 409);
+      }
+      const portion: Portion | undefined = item.halfPrice === null ? undefined : line?.portion === 'half' ? 'half' : 'full';
+      const key = `${item.id}:${portion ?? ''}`;
+      const prev = merged.get(key);
+      merged.set(key, { item, portion, qty: Math.min((prev?.qty ?? 0) + qty, LIMITS.qty) });
     }
 
     // Prices always come from the server's menu, never from the phone.
-    const orderLines = [...merged].map(([itemId, qty]) => {
-      const item = db.items.find((i) => i.id === itemId)!;
-      return { itemId, name: item.name, price: item.price, veg: item.veg, qty };
-    });
+    const orderLines = [...merged.values()].map(({ item, portion, qty }) => ({
+      itemId: item.id,
+      name: item.name,
+      price: portion === 'half' ? item.halfPrice! : item.price,
+      veg: item.veg,
+      qty,
+      ...(portion ? { portion } : {}),
+      ...(item.drink ? { drink: true } : {}),
+    }));
     const now = new Date().toISOString();
     const order: Order = {
       id: newId(9),
       number: ++db.counter,
       tableId: table.id,
       tableName: table.name,
+      billId: table.billId,
       lines: orderLines,
       note: clean(note, LIMITS.note),
       currency: db.restaurant.currency,
@@ -126,6 +237,7 @@ export function createApi(io: Server, port: number) {
     db.orders.push(order);
     persist();
     io.to('staff').emit('order:new', order);
+    billChanged(table.id);
     res.status(201).json(order);
   });
 
@@ -141,9 +253,26 @@ export function createApi(io: Server, port: number) {
     if (!table) return bad(res, 'Table not found.', 404);
     if (limited(`call:${table.id}`, 1, 30_000)) return res.json({ ok: true, repeated: true });
     const reason: WaiterCall['reason'] = ['assist', 'bill', 'water'].includes(req.body?.reason) ? req.body.reason : 'assist';
-    const call: WaiterCall = { id: newId(6), tableName: table.name, reason, at: new Date().toISOString() };
+    const call: WaiterCall = { id: newId(6), tableId: table.id, tableName: table.name, reason, at: new Date().toISOString() };
+    pruneCalls();
+    openCalls.set(call.id, call);
     io.to('staff').emit('waiter:call', call);
     res.json({ ok: true });
+  });
+
+  api.get('/public/table/:token/bill', (req, res) => {
+    const table = tableByToken(req.params.token);
+    if (!table) return bad(res, 'Table not found.', 404);
+    res.json(tableBill(table));
+  });
+
+  // The same UPI link as a QR, for paying from a second phone.
+  api.get('/public/table/:token/upi.svg', async (req, res) => {
+    const table = tableByToken(req.params.token);
+    const link = table && upiLink(table, sum(billOrders(table)));
+    if (!link) return res.status(404).end();
+    const svg = await QRCode.toString(link, { type: 'svg', margin: 1, errorCorrectionLevel: 'M', color: { dark: '#17120d', light: '#ffffffff' } });
+    res.type('image/svg+xml').set('Cache-Control', 'no-store').send(svg);
   });
 
   // QR images are addressed by table token, which only staff can list.
@@ -174,11 +303,13 @@ export function createApi(io: Server, port: number) {
     if (wrongPins.length >= WRONG_PIN_CAP || limited(`login:${req.ip}`, 8, WINDOW)) {
       return bad(res, 'Too many attempts. Wait a few minutes.', 429);
     }
-    if (!safeEqual(String(req.body?.pin ?? ''), STAFF_PIN)) {
+    const pin = String(req.body?.pin ?? '');
+    const role: StaffRole | null = safeEqual(pin, STAFF_PIN) ? 'admin' : KITCHEN_PIN && safeEqual(pin, KITCHEN_PIN) ? 'kitchen' : null;
+    if (!role) {
       wrongPins.push(now);
       return bad(res, 'Wrong PIN.', 401);
     }
-    res.json({ token: staffToken() });
+    res.json({ token: staffToken(role), role });
   });
 
   api.use('/staff', requireStaff);
@@ -186,9 +317,15 @@ export function createApi(io: Server, port: number) {
   api.get('/staff/bootstrap', (_req, res) => {
     const db = getDb();
     const since = Date.now() - 36 * 3600_000;
+    const admin = res.locals.role === 'admin';
+    pruneCalls();
     res.json({
       ...menuPayload(),
-      tables: db.tables,
+      role: res.locals.role,
+      today: dayKey(new Date()),
+      calls: [...openCalls.values()],
+      // Table QR tokens only go to the owner; the kitchen has no use for them.
+      tables: admin ? db.tables : db.tables.map(({ token: _t, ...t }) => t),
       orders: db.orders.filter(
         (o) => Date.parse(o.createdAt) > since || ['new', 'preparing', 'ready'].includes(o.status),
       ),
@@ -207,10 +344,141 @@ export function createApi(io: Server, port: number) {
     order.history.push({ status, at: now });
     persist();
     broadcastOrder(order);
+    billChanged(order.tableId);
     res.json(order);
   });
 
-  api.put('/staff/restaurant', (req, res) => {
+  api.post('/staff/calls/:id/done', (req, res) => {
+    const call = openCalls.get(req.params.id);
+    openCalls.delete(req.params.id);
+    io.to('staff').emit('call:done', { id: req.params.id });
+    // Let the table know someone is coming. Another screen may have answered it already.
+    if (call) io.to(`table:${call.tableId}`).emit('call:ack', { reason: call.reason });
+    res.json({ ok: true });
+  });
+
+  api.get('/staff/bills', (_req, res) => {
+    const since = Date.now() - 36 * 3600_000;
+    res.json({ open: openBills(), closed: getDb().bills.filter((b) => Date.parse(b.closedAt) > since).reverse() });
+  });
+
+  api.post('/staff/tables/:id/close', (req, res) => {
+    const db = getDb();
+    const table = db.tables.find((t) => t.id === req.params.id);
+    if (!table) return bad(res, 'Table not found.', 404);
+    const method = req.body?.method as PayMethod;
+    if (!METHODS.includes(method)) return bad(res, 'Choose cash, UPI or card.');
+    const orders = billOrders(table);
+    if (!orders.length) return bad(res, `${table.name} has nothing to pay.`, 409);
+    const now = new Date().toISOString();
+    const bill: Bill = {
+      id: table.billId,
+      tableId: table.id,
+      tableName: table.name,
+      openedAt: orders[0].createdAt,
+      closedAt: now,
+      total: sum(orders),
+      orders: orders.length,
+      method,
+    };
+    db.bills.push(bill);
+    // The next guests at this table start a fresh bill.
+    table.billId = newId(6);
+    table.billOpenedAt = now;
+    persist();
+    io.to(`table:${table.id}`).emit('bill:closed', { billId: bill.id, method });
+    billChanged(table.id);
+    res.json(bill);
+  });
+
+  // ---------- owner only ----------
+
+  api.get('/staff/report', requireAdmin, (req, res) => {
+    const r = report(req.query.from, req.query.to);
+    if (r.error !== undefined) return bad(res, r.error);
+    res.json(r.report);
+  });
+
+  api.get('/staff/report.csv', requireAdmin, (req, res) => {
+    const r = report(req.query.from, req.query.to);
+    if (r.error !== undefined) return bad(res, r.error);
+    const { from, to, orders } = r;
+    const paidBy = new Map(getDb().bills.map((b) => [b.id, b.method]));
+    const rows = [['Date', 'Time', 'Order', 'Table', 'Item', 'Qty', 'Price', 'Line total', 'Order status', 'Paid by']];
+    for (const o of orders) {
+      for (const l of o.lines) {
+        rows.push([
+          dayKey(o.createdAt),
+          timeFormat.format(new Date(o.createdAt)),
+          String(o.number),
+          o.tableName,
+          l.name + portionLabel(l.portion),
+          String(l.qty),
+          String(l.price),
+          String(Math.round(l.price * l.qty * 100) / 100),
+          o.status,
+          paidBy.get(o.billId) ?? '',
+        ]);
+      }
+    }
+    // The byte-order mark lets Excel read ₹ and accented names correctly.
+    const csv = '\ufeff' + rows.map((row) => row.map(csvCell).join(',')).join('\r\n') + '\r\n';
+    res
+      .type('text/csv; charset=utf-8')
+      .set('Content-Disposition', `attachment; filename="vinanti-sales-${from}-to-${to}.csv"`)
+      .send(csv);
+  });
+
+  function report(fromQ: unknown, toQ: unknown) {
+    const today = dayKey(new Date());
+    const ok = (v: unknown) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
+    const from = ok(fromQ) ? (fromQ as string) : today;
+    const to = ok(toQ) ? (toQ as string) : from;
+    if (from > to) return { error: 'The start date is after the end date.', report: undefined, from, to, orders: [] as Order[] };
+    const days = daysBetween(from, to);
+    const db = getDb();
+    const orders = db.orders.filter((o) => {
+      const d = dayKey(o.createdAt);
+      return o.status !== 'cancelled' && d >= from && d <= to;
+    });
+    const byDay = new Map(days.map((d) => [d, { date: d, orders: 0, revenue: 0 }]));
+    const byDish = new Map<string, { name: string; qty: number; revenue: number }>();
+    let items = 0;
+    for (const o of orders) {
+      const day = byDay.get(dayKey(o.createdAt));
+      if (day) {
+        day.orders += 1;
+        day.revenue += o.total;
+      }
+      for (const l of o.lines) {
+        const name = l.name + portionLabel(l.portion);
+        const dish = byDish.get(name) ?? { name, qty: 0, revenue: 0 };
+        dish.qty += l.qty;
+        dish.revenue += l.price * l.qty;
+        byDish.set(name, dish);
+        items += l.qty;
+      }
+    }
+    const revenue = sum(orders);
+    const methods = METHODS.map((method) => {
+      const bills = db.bills.filter((b) => b.method === method && dayKey(b.closedAt) >= from && dayKey(b.closedAt) <= to);
+      return { method, bills: bills.length, total: Math.round(bills.reduce((s, b) => s + b.total, 0) * 100) / 100 };
+    });
+    const result: SalesReport = {
+      from,
+      to,
+      revenue,
+      orders: orders.length,
+      items,
+      average: orders.length ? Math.round(revenue / orders.length) : 0,
+      days: [...byDay.values()],
+      best: [...byDish.values()].sort((a, b) => b.qty - a.qty || b.revenue - a.revenue).slice(0, 15),
+      methods,
+    };
+    return { error: undefined, report: result, from, to, orders };
+  }
+
+  api.put('/staff/restaurant', requireAdmin, (req, res) => {
     const db = getDb();
     const name = clean(req.body?.name, LIMITS.name);
     if (!name) return bad(res, 'The restaurant needs a name.');
@@ -219,7 +487,11 @@ export function createApi(io: Server, port: number) {
       tagline: clean(req.body?.tagline, LIMITS.desc),
       address: clean(req.body?.address, LIMITS.desc),
       currency: clean(req.body?.currency, 4) || db.restaurant.currency,
+      upiId: clean(req.body?.upiId, 80).replace(/\s+/g, ''),
     };
+    if (db.restaurant.upiId && !/^[\w.-]{2,}@[\w.-]{2,}$/.test(db.restaurant.upiId)) {
+      return bad(res, 'That doesn’t look like a UPI ID. It should look like name@bank.');
+    }
     persist();
     menuChanged();
     res.json(db.restaurant);
@@ -229,9 +501,14 @@ export function createApi(io: Server, port: number) {
     const name = clean(body?.name, LIMITS.name);
     const category = clean(body?.category, 40);
     const price = Number(body?.price);
+    const rawHalf = body?.halfPrice;
+    const halfPrice = rawHalf === null || rawHalf === undefined || rawHalf === '' ? null : Number(rawHalf);
     if (!name) return { error: 'Give the dish a name.' } as const;
     if (!category) return { error: 'Pick or type a section.' } as const;
     if (!Number.isFinite(price) || price < 0 || price > 1_000_000) return { error: 'Enter a valid price.' } as const;
+    if (halfPrice !== null && (!Number.isFinite(halfPrice) || halfPrice <= 0 || halfPrice > 1_000_000)) {
+      return { error: 'Enter a valid half-portion price, or leave it empty.' } as const;
+    }
     return {
       value: {
         name,
@@ -242,11 +519,13 @@ export function createApi(io: Server, port: number) {
         spicy: Boolean(body?.spicy),
         popular: Boolean(body?.popular),
         available: body?.available !== false,
+        halfPrice: halfPrice === null ? null : Math.round(halfPrice * 100) / 100,
+        drink: Boolean(body?.drink),
       },
     } as const;
   }
 
-  api.post('/staff/items', (req, res) => {
+  api.post('/staff/items', requireAdmin, (req, res) => {
     const result = readItem(req.body);
     if ('error' in result) return bad(res, result.error!);
     const item: Item = { id: newId(5), ...result.value, photo: null, stockPhoto: null };
@@ -256,7 +535,7 @@ export function createApi(io: Server, port: number) {
     res.status(201).json(item);
   });
 
-  api.put('/staff/items/:id', (req, res) => {
+  api.put('/staff/items/:id', requireAdmin, (req, res) => {
     const item = getDb().items.find((i) => i.id === req.params.id);
     if (!item) return bad(res, 'Dish not found.', 404);
     const result = readItem({ ...item, ...req.body });
@@ -267,7 +546,7 @@ export function createApi(io: Server, port: number) {
     res.json(item);
   });
 
-  api.delete('/staff/items/:id', (req, res) => {
+  api.delete('/staff/items/:id', requireAdmin, (req, res) => {
     const db = getDb();
     const item = db.items.find((i) => i.id === req.params.id);
     if (!item) return bad(res, 'Dish not found.', 404);
@@ -282,6 +561,7 @@ export function createApi(io: Server, port: number) {
   // also rejects anything that isn't really an image and strips location metadata.
   api.put(
     '/staff/items/:id/photo',
+    requireAdmin,
     express.raw({ type: ['image/*', 'application/octet-stream'], limit: '12mb' }),
     async (req, res) => {
       const item = getDb().items.find((i) => i.id === req.params.id);
@@ -317,7 +597,7 @@ export function createApi(io: Server, port: number) {
     },
   );
 
-  api.delete('/staff/items/:id/photo', (req, res) => {
+  api.delete('/staff/items/:id/photo', requireAdmin, (req, res) => {
     const item = getDb().items.find((i) => i.id === req.params.id);
     if (!item) return bad(res, 'Dish not found.', 404);
     removeUpload(item);
@@ -327,16 +607,16 @@ export function createApi(io: Server, port: number) {
     res.json(item);
   });
 
-  api.post('/staff/tables', (req, res) => {
+  api.post('/staff/tables', requireAdmin, (req, res) => {
     const db = getDb();
     const name = clean(req.body?.name, 40) || `Table ${db.tables.length + 1}`;
-    const table = { id: newId(5), name, token: newId(9) };
+    const table: Table = { id: newId(5), name, token: newId(9), billId: newId(6), billOpenedAt: new Date().toISOString() };
     db.tables.push(table);
     persist();
     res.status(201).json(table);
   });
 
-  api.put('/staff/tables/:id', (req, res) => {
+  api.put('/staff/tables/:id', requireAdmin, (req, res) => {
     const table = getDb().tables.find((t) => t.id === req.params.id);
     if (!table) return bad(res, 'Table not found.', 404);
     const name = clean(req.body?.name, 40);
@@ -347,7 +627,7 @@ export function createApi(io: Server, port: number) {
     res.json(table);
   });
 
-  api.delete('/staff/tables/:id', (req, res) => {
+  api.delete('/staff/tables/:id', requireAdmin, (req, res) => {
     const db = getDb();
     const before = db.tables.length;
     db.tables = db.tables.filter((t) => t.id !== req.params.id);

@@ -2,13 +2,22 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { api, connect, money, pad, readJson } from '@/lib/client';
 import type { Item, MenuPayload, Order } from '@/lib/types';
 import { DietMark, DishPhoto, Icon, Notice, Seal, Sheet, SheetHead, Stepper } from '@/components/ui';
 
 type Data = MenuPayload & { table: { name: string } };
+/** Keyed by item id, or `id~half` for a half portion. */
 type Cart = Record<string, number>;
+type Line = { key: string; item: Item; half: boolean; qty: number; price: number };
+
+const halfKey = (id: string) => `${id}~half`;
+const splitKey = (key: string) => {
+  const [id, p] = key.split('~');
+  return { id, half: p === 'half' };
+};
+const hasPortions = (i: Item) => i.halfPrice !== null && i.halfPrice !== undefined;
 
 const cartKey = (token: string) => `vinanti.cart.${token}`;
 const ordersKey = (token: string) => `vinanti.orders.${token}`;
@@ -46,6 +55,13 @@ export default function Menu({ token, initial }: { token: string; initial: Data 
   const [activeCat, setActiveCat] = useState('');
   const [toast, setToast] = useState('');
   const [gone, setGone] = useState('');
+  const [calling, setCalling] = useState(false);
+  const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const flash = (text: string, ms = 3600) => {
+    clearTimeout(toastTimer.current);
+    setToast(text);
+    toastTimer.current = setTimeout(() => setToast(''), ms);
+  };
   const sectionRefs = useRef<Record<string, HTMLElement | null>>({});
   const heroRef = useRef<HTMLElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -58,6 +74,17 @@ export default function Menu({ token, initial }: { token: string; initial: Data 
 
   useEffect(() => {
     const socket = connect();
+    socket.on('connect', () => socket.emit('table', { tableToken: token }));
+    // Staff tapped Done on this table's call.
+    socket.on('call:ack', ({ reason }: { reason: string }) => {
+      setCalling(false);
+      flash(reason === 'bill' ? 'Your bill is on its way.' : 'Someone is on the way to your table.', 6000);
+    });
+    socket.on('bill:closed', () => {
+      localStorage.removeItem(ordersKey(token));
+      setPastOrders([]);
+      flash('Your bill is settled. Thank you for dining with us.', 6000);
+    });
     const refresh = () =>
       api<Data>(`/api/public/table/${token}`)
         .then((d) => (setData(d), setGone('')))
@@ -106,24 +133,35 @@ export default function Menu({ token, initial }: { token: string; initial: Data 
   };
 
   const itemsById = useMemo(() => Object.fromEntries(data.items.map((i) => [i.id, i])), [data]);
-  const lines = Object.entries(cart)
-    .map(([id, qty]) => ({ item: itemsById[id], qty }))
-    .filter((l): l is { item: Item; qty: number } => Boolean(l.item?.available) && l.qty > 0);
-  const soldOut = Object.keys(cart).map((id) => itemsById[id]).filter((i) => i && !i.available);
+  const lines: Line[] = Object.entries(cart).flatMap(([key, qty]) => {
+    const { id, half } = splitKey(key);
+    const item = itemsById[id];
+    // A half portion the owner has since taken off the menu drops out quietly.
+    if (!item?.available || qty <= 0 || (half && !hasPortions(item))) return [];
+    return [{ key, item, half, qty, price: half ? item.halfPrice! : item.price }];
+  });
+  const soldOut = [...new Set(Object.keys(cart).map((k) => itemsById[splitKey(k).id]))].filter((i) => i && !i.available);
   const count = lines.reduce((n, l) => n + l.qty, 0);
-  const total = lines.reduce((n, l) => n + l.qty * l.item.price, 0);
+  const total = lines.reduce((n, l) => n + l.qty * l.price, 0);
+  /** Everything of one dish in the order, both portions together. */
+  const inOrder = (id: string) => (cart[id] ?? 0) + (cart[halfKey(id)] ?? 0);
   const cur = data.restaurant.currency;
+  const priceText = (i: Item) => (hasPortions(i) ? `${money(i.halfPrice!, cur)} half · ${money(i.price, cur)} full` : money(i.price, cur));
   const { ribbon, cuisine } = labelLines(data.restaurant.tagline, data.restaurant.address);
   const table = tableParts(data.table.name);
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return data.items.filter((i) => (!vegOnly || i.veg) && (!q || `${i.name} ${i.description}`.toLowerCase().includes(q)));
+    return data.items.filter((i) => (!vegOnly || i.veg || i.drink) && (!q || `${i.name} ${i.description}`.toLowerCase().includes(q)));
   }, [data, vegOnly, query]);
 
-  const sections = data.categories
+  // Drinks follow the food, as the bar's own part of the menu.
+  const allSections = data.categories
     .map((c) => ({ name: c, items: visible.filter((i) => i.category === c) }))
-    .filter((s) => s.items.length);
+    .filter((s) => s.items.length)
+    .map((s) => ({ ...s, bar: s.items.every((i) => i.drink) }));
+  const sections = [...allSections.filter((s) => !s.bar), ...allSections.filter((s) => s.bar)];
+  const firstBar = sections.find((s) => s.bar)?.name;
   const favourites = visible.filter((i) => i.popular && i.available);
   const hero = data.items.find((i) => i.popular && i.photo && i.available) ?? data.items.find((i) => i.photo && i.available) ?? null;
 
@@ -187,7 +225,11 @@ export default function Menu({ token, initial }: { token: string; initial: Data 
     try {
       const order = await api<Order>('/api/public/orders', {
         method: 'POST',
-        body: { tableToken: token, note, lines: lines.map((l) => ({ itemId: l.item.id, qty: l.qty })) },
+        body: {
+          tableToken: token,
+          note,
+          lines: lines.map((l) => ({ itemId: l.item.id, qty: l.qty, ...(hasPortions(l.item) ? { portion: l.half ? 'half' : 'full' } : {}) })),
+        },
       });
       localStorage.setItem(ordersKey(token), JSON.stringify([order.id, ...pastOrders].slice(0, 10)));
       saveCart({});
@@ -205,11 +247,11 @@ export default function Menu({ token, initial }: { token: string; initial: Data 
   async function callStaff(reason: 'assist' | 'bill') {
     try {
       await api(`/api/public/table/${token}/call`, { method: 'POST', body: { reason } });
-      setToast(reason === 'bill' ? 'Your bill is on its way.' : 'Someone will be with you shortly.');
+      setCalling(true);
+      flash(reason === 'bill' ? 'We’ve asked for your bill. We’ll tell you when it’s coming.' : 'We’ve called the staff. We’ll tell you when someone’s coming.', 5000);
     } catch (e) {
-      setToast((e as Error).message);
+      flash((e as Error).message);
     }
-    setTimeout(() => setToast(''), 3200);
   }
 
   function closeSearch() {
@@ -248,12 +290,18 @@ export default function Menu({ token, initial }: { token: string; initial: Data 
         </div>
 
         <div className="g-service">
-          <button className="g-tag" onClick={() => callStaff('assist')}>
-            <Icon name="bell" size={17} /> Call staff
+          <button className={`g-tag ${calling ? 'waiting' : ''}`} onClick={() => callStaff('assist')}>
+            <Icon name="bell" size={17} /> {calling ? 'Staff called' : 'Call staff'}
           </button>
-          <button className="g-tag" onClick={() => callStaff('bill')}>
-            <Icon name="receipt" size={17} /> Ask for the bill
-          </button>
+          {pastOrders.length > 0 ? (
+            <Link className="g-tag" href={`/t/${token}/bill`}>
+              <Icon name="receipt" size={17} /> Your bill
+            </Link>
+          ) : (
+            <button className="g-tag" onClick={() => callStaff('bill')}>
+              <Icon name="receipt" size={17} /> Ask for the bill
+            </button>
+          )}
           {pastOrders.length > 0 && (
             <Link className="g-tag track" href={`/t/${token}/order/${pastOrders[0]}`}>
               <span className="pulse" aria-hidden /> Track your order
@@ -322,10 +370,10 @@ export default function Menu({ token, initial }: { token: string; initial: Data 
                       <DishPhoto photo={item.photo} name={item.name} />
                     </span>
                     <span className="g-bottle-name">
-                      <DietMark veg={item.veg} />
+                      {!item.drink && <DietMark veg={item.veg} />}
                       {item.name}
                     </span>
-                    <span className="g-bottle-price">{money(item.price, cur)}</span>
+                    <span className="g-bottle-price">{priceText(item)}</span>
                   </button>
                 </li>
               ))}
@@ -343,8 +391,15 @@ export default function Menu({ token, initial }: { token: string; initial: Data 
         )}
 
         {sections.map((s) => (
+          <Fragment key={s.name}>
+          {s.name === firstBar && (
+            <div className="g-bar-head g-settle">
+              <div className="rule" aria-hidden />
+              <h2>From the bar</h2>
+              <div className="rule" aria-hidden />
+            </div>
+          )}
           <section
-            key={s.name}
             data-cat={s.name}
             ref={(el) => {
               sectionRefs.current[s.name] = el;
@@ -355,13 +410,14 @@ export default function Menu({ token, initial }: { token: string; initial: Data 
             <header className="g-section-head">
               <h2 id={`sec-${s.name}`}>{s.name}</h2>
               <p className="caps">
-                {s.items.length} {s.items.length === 1 ? 'dish' : 'dishes'}
+                {s.items.length} {s.bar ? (s.items.length === 1 ? 'drink' : 'drinks') : s.items.length === 1 ? 'dish' : 'dishes'}
               </p>
               <div className="rule g-section-rule" aria-hidden />
             </header>
             <ul className="g-dishes">
               {s.items.map((item) => {
-                const qty = cart[item.id] ?? 0;
+                const qty = inOrder(item.id);
+                const portions = hasPortions(item);
                 return (
                   <li key={item.id} className={`g-dish ${item.available ? '' : 'soldout'} ${qty && item.available ? 'in-order' : ''}`}>
                     {qty > 0 && item.available && (
@@ -369,12 +425,12 @@ export default function Menu({ token, initial }: { token: string; initial: Data 
                         {qty}×
                       </span>
                     )}
-                    <button className="g-dish-text" onClick={() => setDetail(item)} aria-label={`${item.name}, ${money(item.price, cur)}. More about this dish`}>
+                    <button className="g-dish-text" onClick={() => setDetail(item)} aria-label={`${item.name}, ${priceText(item)}. More about this ${item.drink ? 'drink' : 'dish'}`}>
                       <span className="g-dish-name">
-                        <DietMark veg={item.veg} />
+                        {!item.drink && <DietMark veg={item.veg} />}
                         {item.name}
                       </span>
-                      <span className="g-dish-price">{money(item.price, cur)}</span>
+                      <span className="g-dish-price">{priceText(item)}</span>
                       {item.description && <span className="g-dish-desc">{item.description}</span>}
                       {(item.spicy || item.popular) && (
                         <span className="g-marks">
@@ -387,7 +443,11 @@ export default function Menu({ token, initial }: { token: string; initial: Data 
                       <button className="g-dish-photo" onClick={() => setDetail(item)} tabIndex={-1} aria-hidden="true">
                         <DishPhoto photo={item.photo} name={item.name} />
                       </button>
-                      {item.available ? (
+                      {item.available && portions ? (
+                        <button className="add md" onClick={() => setDetail(item)} aria-label={`Choose a half or full ${item.name}`}>
+                          {qty ? 'Change' : 'Add'} <Icon name="plus" size={16} />
+                        </button>
+                      ) : item.available ? (
                         <Stepper value={qty} onChange={(q) => setQty(item.id, q)} label={item.name} />
                       ) : (
                         <span className="g-overprint">Sold out</span>
@@ -398,6 +458,7 @@ export default function Menu({ token, initial }: { token: string; initial: Data 
               })}
             </ul>
           </section>
+          </Fragment>
         ))}
 
         <footer className="g-foot">
@@ -437,10 +498,10 @@ export default function Menu({ token, initial }: { token: string; initial: Data 
             </div>
             <div className="detail-text">
               <h2>
-                <DietMark veg={detail.veg} />
+                {!detail.drink && <DietMark veg={detail.veg} />}
                 {detail.name}
               </h2>
-              <p className="detail-price">{money(detail.price, cur)}</p>
+              <p className="detail-price">{priceText(detail)}</p>
               <p className="detail-cat">
                 {detail.category}
                 {detail.photo?.credit ? ' · representative photo' : ''}
@@ -452,7 +513,26 @@ export default function Menu({ token, initial }: { token: string; initial: Data 
                   {detail.spicy && <span className="g-mark hot">Hot</span>}
                 </p>
               )}
-              {detail.available ? (
+              {detail.available && hasPortions(detail) ? (
+                <div className="detail-portions">
+                  {([
+                    ['Half', halfKey(detail.id), detail.halfPrice!],
+                    ['Full', detail.id, detail.price],
+                  ] as const).map(([label, key, price]) => (
+                    <div key={key} className="detail-portion">
+                      <p>
+                        <strong>{label}</strong> <span>{money(price, cur)}</span>
+                      </p>
+                      <Stepper value={cart[key] ?? 0} onChange={(q) => setQty(key, q)} label={`${label.toLowerCase()} ${detail.name}`} />
+                    </div>
+                  ))}
+                  {inOrder(detail.id) > 0 && (
+                    <button className="btn-ghost" onClick={() => setDetail(null)}>
+                      Done
+                    </button>
+                  )}
+                </div>
+              ) : detail.available ? (
                 <div className="detail-action">
                   <Stepper value={cart[detail.id] ?? 0} onChange={(q) => setQty(detail.id, q)} label={detail.name} size="lg" />
                   {(cart[detail.id] ?? 0) > 0 && (
@@ -482,19 +562,20 @@ export default function Menu({ token, initial }: { token: string; initial: Data 
           ) : (
             <>
               <ul className="sheet-lines">
-                {lines.map(({ item, qty }) => (
-                  <li key={item.id}>
+                {lines.map(({ key, item, half, qty, price }) => (
+                  <li key={key}>
                     <span className="sheet-thumb">
                       <DishPhoto photo={item.photo} name={item.name} />
                     </span>
                     <div className="sheet-line-text">
                       <strong>
-                        <DietMark veg={item.veg} />
+                        {!item.drink && <DietMark veg={item.veg} />}
                         {item.name}
+                        {hasPortions(item) && <span className="portion"> {half ? 'Half' : 'Full'}</span>}
                       </strong>
-                      <span className="muted">{money(item.price * qty, cur)}</span>
+                      <span className="muted">{money(price * qty, cur)}</span>
                     </div>
-                    <Stepper value={qty} onChange={(q) => setQty(item.id, q)} label={item.name} />
+                    <Stepper value={qty} onChange={(q) => setQty(key, q)} label={item.name} />
                   </li>
                 ))}
               </ul>
