@@ -247,6 +247,9 @@ The same arched paper label as the tracker. "Your bill" in the display face, the
 - **Bill cards:** paper-2 cards in a grid. "Mark paid and close table" turns into Paid by: Cash / UPI / Card.
 - **Sales:** period buttons use the existing segmented control (it scrolls sideways on phones). Below them, stat tiles and ledger tables. Revenue by day is drawn as a thin gilt rule behind each figure, not as a chart.
 - **Printed ticket:** black on white, 72mm wide, named `@page ticket` (80mm roll). It has the table in large bold type, dashed rules between parts, and nothing from the screen design.
+- **Printed bill:** the same roll and rules as the ticket. Restaurant, address and GSTIN at the top, then "Tax invoice" (or "Bill" without GST), bill number, items, subtotal, service charge, CGST and SGST, round off, and the total in bold. It is placed straight in `<body>`, so it prints from inside an open sheet too.
+- **Held first order:** a ticket waiting for a table check has a dashed oxblood outline and a light oxblood note. It has no tick boxes until staff tap Confirm table. Guests see an extra "With your server" step at the top of the tracker.
+- **Tax on the guest bill:** the extra lines (dishes, service charge, GST, round off) sit in small ink-2 type above the "To pay" double rule. The service charge is a bordered checkbox row written as a choice, never a line already added.
 
 ## Do's and Don'ts
 

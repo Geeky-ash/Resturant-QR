@@ -21,13 +21,25 @@ const VERSION = 2;
 export const newId = (bytes = 6) => crypto.randomBytes(bytes).toString('base64url');
 
 /**
- * Fill in fields added after data was first saved (portions, drinks, bills, UPI), so older
+ * Fill in fields added after data was first saved (portions, drinks, bills, UPI, tax), so older
  * saved data keeps working. Orders placed before bills existed belong to no open bill.
  */
 function normalize(db: Db): Db {
   const now = new Date().toISOString();
-  db.restaurant.upiId ??= '';
+  const r = db.restaurant;
+  r.upiId ??= '';
+  r.gstRate ??= 0;
+  r.gstInclusive ??= false;
+  r.gstin ??= '';
+  r.serviceRate ??= 0;
+  r.confirmFirstOrder ??= true;
   db.bills ??= [];
+  db.billCounter ??= 0;
+  // Bills paid before tax and numbering existed: the total was the dishes alone.
+  for (const b of db.bills) {
+    b.number ??= 0;
+    b.totals ??= { subtotal: b.total, serviceRate: 0, service: 0, gstRate: 0, gst: 0, gstInclusive: false, roundOff: 0, total: b.total };
+  }
   for (const i of db.items) {
     i.halfPrice ??= null;
     i.drink ??= false;
@@ -299,6 +311,17 @@ export async function deleteUploads(names: string[]) {
   } else {
     await Promise.all(valid.map((n) => fs.promises.rm(path.join(UPLOAD_DIR, n), { force: true })));
   }
+}
+
+/** Every uploaded photo, for the backup download. */
+export async function listUploads(): Promise<{ name: string; data: Buffer }[]> {
+  const state = g.__vinantiStore;
+  if (state?.pool) {
+    const { rows } = await state.pool.query<{ name: string; data: Buffer }>('select name, data from vinanti_uploads order by name');
+    return rows;
+  }
+  const names = (await fs.promises.readdir(UPLOAD_DIR).catch(() => [] as string[])).filter((n) => UPLOAD_NAME.test(n)).sort();
+  return Promise.all(names.map(async (name) => ({ name, data: await fs.promises.readFile(path.join(UPLOAD_DIR, name)) })));
 }
 
 /* ---------- Helpers ---------- */

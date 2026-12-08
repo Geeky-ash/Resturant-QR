@@ -43,6 +43,14 @@ export default function Bill({ token, tableName }: { token: string; tableName: s
     };
   }, [token]);
 
+  async function toggleService(on: boolean) {
+    try {
+      setBill(await api<TableBill>(`/api/public/table/${token}/service`, { method: 'POST', body: { on } }));
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+
   async function askForBill() {
     try {
       await api(`/api/public/table/${token}/call`, { method: 'POST', body: { reason: 'bill' } });
@@ -130,10 +138,16 @@ export default function Bill({ token, tableName }: { token: string; tableName: s
 
         {bill && orders.length > 0 && (
           <>
-            <div className="sheet-total b-sum">
-              <span>To pay</span>
-              <span>{money(bill.total, cur)}</span>
-            </div>
+            <BillSums bill={bill} cur={cur} />
+            {bill.restaurant.serviceRate > 0 && (
+              <label className="b-service">
+                <input type="checkbox" checked={bill.service} onChange={(e) => toggleService(e.target.checked)} />
+                <span>
+                  Add a {bill.restaurant.serviceRate}% service charge for the staff
+                  <small>Optional, and entirely your choice.</small>
+                </span>
+              </label>
+            )}
             {cooking > 0 && (
               <p className="muted small center">
                 {cooking === 1 ? 'One order is' : `${cooking} orders are`} still with the kitchen. Anything else you order joins this bill.
@@ -171,5 +185,49 @@ export default function Bill({ token, tableName }: { token: string; tableName: s
         </Link>
       </div>
     </main>
+  );
+}
+
+/** Dishes, then anything added to them, then what to pay. Plain "To pay" when nothing is added. */
+function BillSums({ bill, cur }: { bill: TableBill; cur: string }) {
+  const t = bill.totals;
+  const added = t.service > 0 || (t.gst > 0 && !t.gstInclusive) || t.roundOff !== 0;
+  return (
+    <div className="b-sums">
+      {added && (
+        <dl>
+          <div>
+            <dt>Dishes</dt>
+            <dd>{money(t.subtotal, cur)}</dd>
+          </div>
+          {t.service > 0 && (
+            <div>
+              <dt>Service charge {t.serviceRate}%</dt>
+              <dd>{money(t.service, cur)}</dd>
+            </div>
+          )}
+          {t.gst > 0 && !t.gstInclusive && (
+            <div>
+              <dt>GST {t.gstRate}%</dt>
+              <dd>{money(t.gst, cur)}</dd>
+            </div>
+          )}
+          {t.roundOff !== 0 && (
+            <div>
+              <dt>Round off</dt>
+              <dd>
+                {t.roundOff > 0 ? '+' : '−'}
+                {money(Math.abs(t.roundOff), cur)}
+              </dd>
+            </div>
+          )}
+        </dl>
+      )}
+      <div className="sheet-total b-sum">
+        <span>To pay</span>
+        <span>{money(bill.total, cur)}</span>
+      </div>
+      {t.gst > 0 && t.gstInclusive && <p className="muted small">Includes GST of {money(t.gst, cur)} ({t.gstRate}%).</p>}
+    </div>
   );
 }

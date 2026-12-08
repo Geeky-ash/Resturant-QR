@@ -13,6 +13,12 @@ const STEPS = [
   { key: 'served', title: 'Served', hint: 'Enjoy your meal.' },
 ] as const;
 
+const HELD_STEP = {
+  key: 'held',
+  title: 'With your server',
+  hint: 'We check the first order from each table. Your server will confirm it in a moment, then it goes to the kitchen.',
+} as const;
+
 /** "Dal Makhani, Jeera Rice and Butter Naan" */
 const listNames = (names: string[]) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`);
 const isAre = (n: number) => (n === 1 ? 'is' : 'are');
@@ -47,7 +53,9 @@ export default function OrderStatus({ token, initial }: { token: string; initial
   }, [order.status]);
 
   const cancelled = order.status === 'cancelled';
-  const reached = STEPS.findIndex((s) => s.key === order.status);
+  // A table's first order waits for staff to see someone is really sitting there.
+  const steps = order.held ? [HELD_STEP, ...STEPS] : STEPS;
+  const reached = order.held ? 0 : steps.findIndex((s) => s.key === order.status);
   const at = (key: string) => order.history.find((h) => h.status === key)?.at;
   // The kitchen cooks dish by dish (slow ones first), and the guest sees each dish's own state.
   // Until the kitchen starts a dish, nothing per dish is shown: the order-level step says it all.
@@ -86,7 +94,7 @@ export default function OrderStatus({ token, initial }: { token: string; initial
           </div>
         ) : (
           <ol className="o-steps">
-            {STEPS.map((s, i) => {
+            {steps.map((s, i) => {
               const state = i < reached ? 'done' : i === reached ? 'current' : 'todo';
               const time = at(s.key);
               return (
@@ -98,7 +106,7 @@ export default function OrderStatus({ token, initial }: { token: string; initial
                     <strong>{s.key === 'preparing' && tracked ? 'Cooking in turn' : s.title}</strong>
                     {state === 'current' && <p>{s.key === 'preparing' && cookingHint ? cookingHint : s.hint}</p>}
                   </div>
-                  {time && <time>{clockTime(time)}</time>}
+                  {time && !order.held && <time>{clockTime(time)}</time>}
                 </li>
               );
             })}

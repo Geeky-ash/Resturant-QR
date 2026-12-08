@@ -488,6 +488,22 @@
   color: var(--error);
 }
 
+/* a table's first order, waiting for staff to check someone is really there:
+   the ticket is not yet the kitchen's, so its dishes can't be ticked */
+.k-ticket.held {
+  outline: 2px dashed var(--ox);
+  outline-offset: 3px;
+}
+
+.k-hold {
+  padding: 8px 12px;
+  border-radius: var(--r-sm);
+  background: rgb(130 38 31 / 0.09);
+  color: var(--ox-deep);
+  font-size: 0.95rem;
+  font-weight: 520;
+}
+
 /* each dish has its own state, so slow dishes start first and breads last:
    empty box = in queue, ringed dot = cooking, filled tick = ready */
 .k-progress {
@@ -777,8 +793,26 @@
   gap: 6px;
 }
 
-.bill-mark {
-  justify-self: start;
+.bill-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.bill-service {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ink-2);
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.bill-service input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--ox);
+  flex: none;
 }
 
 .bills-empty {
@@ -803,7 +837,8 @@
 
 .bills-closed li {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+  align-items: center;
   gap: 16px;
   padding: 8px 0;
   border-bottom: 1px solid var(--line);
@@ -816,6 +851,150 @@
 
 .bills-closed b {
   font-variant-numeric: tabular-nums;
+}
+
+.bill-no {
+  margin-right: 8px;
+  color: var(--ink-3);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.bill-reprint {
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.bill-reprint:hover {
+  border-color: var(--ink-2);
+  color: var(--ink);
+}
+
+/* ---------- the printed customer bill (80mm roll), shared by kitchen and admin ---------- */
+
+.c-slip {
+  display: none;
+}
+
+@media print {
+  /* the slip is placed straight in <body>; everything else steps aside, open sheets included */
+  body:has(> .c-slip) > :not(.c-slip) {
+    display: none !important;
+  }
+
+  html:has(.c-slip),
+  body:has(> .c-slip) {
+    background: #fff !important;
+  }
+
+  .c-slip {
+    page: ticket;
+    display: block;
+    width: 72mm;
+    color: #000;
+    background: #fff;
+    font: 10pt/1.35 'Jost', system-ui, sans-serif;
+  }
+
+  .c-slip p {
+    margin: 0;
+  }
+
+  .c-slip-name {
+    text-align: center;
+    font-size: 15pt;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+  }
+
+  .c-slip-small {
+    text-align: center;
+    font-size: 8pt;
+  }
+
+  .c-slip-kind {
+    margin-top: 2mm !important;
+    padding: 1mm 0;
+    border-top: 1px dashed #000;
+    border-bottom: 1px dashed #000;
+    text-align: center;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .c-slip-meta {
+    display: flex;
+    justify-content: space-between;
+    gap: 3mm;
+    padding-top: 1mm;
+  }
+
+  .c-slip table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  .c-slip td,
+  .c-slip th {
+    padding: 0.8mm 0;
+    vertical-align: top;
+    text-align: left;
+  }
+
+  .c-slip .n {
+    text-align: right;
+    white-space: nowrap;
+    padding-left: 2mm;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .c-slip-lines {
+    margin-top: 2mm;
+  }
+
+  .c-slip-lines thead th {
+    border-top: 1px dashed #000;
+    border-bottom: 1px dashed #000;
+    font-weight: 600;
+  }
+
+  .c-slip-each {
+    font-size: 8pt;
+  }
+
+  .c-slip-sums {
+    margin-top: 1mm;
+    border-top: 1px dashed #000;
+  }
+
+  .c-slip-total td {
+    padding-top: 1.5mm;
+    border-top: 1px solid #000;
+    font-size: 13pt;
+    font-weight: 700;
+  }
+
+  .c-slip-paid {
+    margin-top: 2mm !important;
+    text-align: center;
+    font-weight: 600;
+  }
+
+  .c-slip-foot {
+    margin-top: 2mm !important;
+    padding-top: 2mm;
+    border-top: 1px dashed #000;
+    text-align: center;
+    font-size: 9pt;
+  }
 }
 
 @media (max-width: 900px) {
@@ -1671,4 +1850,44 @@ code {
 /* let wide rows (period buttons, tables) scroll or wrap instead of widening the page */
 .a-section > * {
   min-width: 0;
+}
+
+/* ---------- admin: settings sections, backup, orders waiting for staff ---------- */
+
+.a-form-head {
+  margin-top: 14px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: 1.45rem;
+}
+
+.a-hint {
+  margin-top: -6px;
+  font-size: 0.86rem;
+}
+
+.a-backup {
+  display: grid;
+  gap: 12px;
+  margin-top: 28px;
+}
+
+.a-stale {
+  color: var(--ox);
+  font-weight: 520;
+}
+
+.a-held {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.a-held span {
+  color: var(--ox);
+  font-size: 0.88rem;
+  font-weight: 520;
 }

@@ -184,12 +184,19 @@ export function seed(newId: (bytes?: number) => string): Omit<Db, 'version'> {
   return {
     secret: newId(24),
     counter: 0,
+    billCounter: 0,
     restaurant: {
       name: 'Vinanti',
       tagline: 'Restaurant & Bar · Punjabi, Mughlai & Chinese',
       address: 'La Capital Hotel, 1st floor · Opposite the Ferry Point, M G Road, Panjim',
       currency: '₹',
       upiId: '',
+      // Left at 0 until the owner sets it: restaurants on the GST composition scheme must not charge GST.
+      gstRate: 0,
+      gstInclusive: false,
+      gstin: '',
+      serviceRate: 0,
+      confirmFirstOrder: true,
     },
     tables: Array.from({ length: 12 }, (_, i) => ({
       id: newId(5),

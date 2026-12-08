@@ -11,6 +11,19 @@ type Boot = MenuPayload & { tables: Table[]; orders: Order[]; publicBase: string
 type Run = (fn: () => Promise<unknown>) => Promise<boolean>;
 
 const TABS = ['Orders', 'Bills', 'Sales', 'Menu', 'Tables & QR', 'Settings'] as const;
+
+/** Fetch a staff-only file (the link needs the login header, so a plain <a href> won't do) and save it. */
+async function downloadFile(path: string, fallbackName: string) {
+  const res = await fetch(path, { headers: { authorization: `Bearer ${staff.get() ?? ''}` } });
+  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Couldn’t make the file.');
+  const name = /filename="([^"]+)"/.exec(res.headers.get('content-disposition') ?? '')?.[1] ?? fallbackName;
+  const url = URL.createObjectURL(await res.blob());
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
 type Tab = (typeof TABS)[number];
 
 export default function AdminPage() {
@@ -108,7 +121,8 @@ function Orders({ orders, cur, run }: { orders: Order[]; cur: string; run: Run }
   const [filter, setFilter] = useState<'open' | 'done' | 'all'>('open');
   const sorted = [...orders].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
   const today = new Date().toDateString();
-  const todays = orders.filter((o) => new Date(o.createdAt).toDateString() === today && o.status !== 'cancelled');
+  // Orders waiting for a table check aren't sales yet.
+  const todays = orders.filter((o) => new Date(o.createdAt).toDateString() === today && o.status !== 'cancelled' && !o.held);
   const revenue = todays.reduce((s, o) => s + o.total, 0);
   const shown = sorted.filter((o) => (filter === 'open' ? OPEN.includes(o.status) : filter === 'done' ? !OPEN.includes(o.status) : true));
 
@@ -165,6 +179,20 @@ function Orders({ orders, cur, run }: { orders: Order[]; cur: string; run: Run }
                   <td className="muted">{clockTime(o.createdAt)}</td>
                   <td className="num">{money(o.total, cur)}</td>
                   <td>
+                    {o.held ? (
+                      <div className="a-held">
+                        <span>Waiting for staff</span>
+                        <button className="btn-primary sm" onClick={() => run(() => api(`/api/staff/orders/${o.id}/confirm`, { method: 'POST', auth: true }))}>
+                          Confirm table
+                        </button>
+                        <button
+                          className="btn-ghost sm"
+                          onClick={() => window.confirm(`Reject order #${pad(o.number)} from ${o.tableName}?`) && setStatus(o, 'cancelled')}
+                        >
+                          Reject
+                        </button>
+                      </div>
+                    ) : (
                     <select
                       className={`status-select s-${o.status}`}
                       value={o.status}
@@ -177,6 +205,7 @@ function Orders({ orders, cur, run }: { orders: Order[]; cur: string; run: Run }
                         </option>
                       ))}
                     </select>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -530,10 +559,13 @@ function Tables({ data, run }: { data: Boot; run: Run }) {
 
 // ---------------- Settings ----------------
 
+type SettingsForm = Omit<Restaurant, 'gstRate' | 'serviceRate'> & { gstRate: number | string; serviceRate: number | string };
+
 function Settings({ restaurant, run }: { restaurant: Restaurant; run: Run }) {
-  const [form, setForm] = useState(restaurant);
+  const [form, setForm] = useState<SettingsForm>(restaurant);
   const [saved, setSaved] = useState(false);
-  const set = (k: keyof Restaurant) => (e: React.ChangeEvent<HTMLInputElement>) => setForm((f) => ({ ...f, [k]: e.target.value }));
+  const set = (k: keyof SettingsForm) => (e: React.ChangeEvent<HTMLInputElement>) =>
+    setForm((f) => ({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }));
 
   return (
     <section className="a-section narrow">
@@ -570,6 +602,45 @@ function Settings({ restaurant, run }: { restaurant: Restaurant; run: Run }) {
             Guests see a Pay button and a QR for their exact bill. Leave empty to hide it. Always check the money has arrived before closing a table.
           </small>
         </label>
+
+        <h2 className="a-form-head">Tax and service charge</h2>
+        <div className="row">
+          <label className="field">
+            <span>GST %</span>
+            <input type="number" min="0" max="28" step="any" inputMode="decimal" value={form.gstRate} onChange={set('gstRate')} />
+            <small className="muted">5 for most restaurants. 0 if you’re on the composition scheme or not registered: then no GST appears on bills.</small>
+          </label>
+          <label className="field">
+            <span>GSTIN</span>
+            <input maxLength={20} value={form.gstin} onChange={set('gstin')} placeholder="15 characters" autoCapitalize="characters" spellCheck={false} />
+            <small className="muted">Printed on bills. Leave empty if you don’t have one.</small>
+          </label>
+        </div>
+        <div className="checks">
+          <label>
+            <input type="checkbox" checked={form.gstInclusive} onChange={set('gstInclusive')} /> Menu prices already include GST
+          </label>
+        </div>
+        <label className="field short">
+          <span>Service charge %</span>
+          <input type="number" min="0" max="20" step="any" inputMode="decimal" value={form.serviceRate} onChange={set('serviceRate')} />
+        </label>
+        <small className="muted a-hint">
+          Never added by default: Indian consumer rules say service charge must be the guest’s choice. Guests can tick it on their bill, and staff can
+          add it in Bills when a guest asks. 0 hides it.
+        </small>
+
+        <h2 className="a-form-head">Orders</h2>
+        <div className="checks">
+          <label>
+            <input type="checkbox" checked={form.confirmFirstOrder} onChange={set('confirmFirstOrder')} /> Check the first order from each table
+          </label>
+        </div>
+        <small className="muted a-hint">
+          A table’s first order waits on the kitchen board until staff tap Confirm table, so nobody can order from a photo of the QR code. The table
+          stays confirmed until its bill is paid.
+        </small>
+
         <div className="form-actions">
           <button className="btn-primary">{saved ? 'Saved' : 'Save'}</button>
         </div>
@@ -578,7 +649,56 @@ function Settings({ restaurant, run }: { restaurant: Restaurant; run: Run }) {
           bills.
         </p>
       </form>
+      <Backup />
     </section>
+  );
+}
+
+const BACKUP_KEY = 'vinanti.backupAt';
+
+function Backup() {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [last, setLast] = useState<string | null>(null);
+  useEffect(() => setLast(localStorage.getItem(BACKUP_KEY)), []);
+
+  async function download() {
+    setBusy(true);
+    setError('');
+    try {
+      await downloadFile('/api/staff/backup', 'vinanti-backup.json');
+      const now = new Date().toISOString();
+      localStorage.setItem(BACKUP_KEY, now);
+      setLast(now);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const days = last ? Math.floor((Date.now() - Date.parse(last)) / 86_400_000) : null;
+  return (
+    <div className="a-backup">
+      <h2 className="a-form-head">Backup</h2>
+      <p className="muted">
+        One file with everything: settings, the menu and its photos, tables and their QR codes, every order and every paid bill. Download it at the
+        end of each day and keep it somewhere safe, like Google Drive.
+      </p>
+      <div className="form-actions">
+        <button className="btn-primary" onClick={download} disabled={busy}>
+          {busy ? 'Preparing…' : 'Download everything'}
+        </button>
+      </div>
+      <p className={`small ${days !== null && days >= 2 ? 'a-stale' : 'muted'}`}>
+        {last === null
+          ? 'Not downloaded on this device yet.'
+          : days === 0
+            ? `Last downloaded on this device today at ${clockTime(last)}.`
+            : `Last downloaded on this device ${days === 1 ? 'yesterday' : `${days} days ago`}.`}
+      </p>
+      {error && <p className="error">{error}</p>}
+    </div>
   );
 }
 
@@ -618,17 +738,10 @@ function Sales({ today, cur }: { today: string; cur: string }) {
     };
   }, [query]);
 
-  async function download() {
+  async function download(kind: 'report' | 'bills') {
     setBusy(true);
     try {
-      const res = await fetch(`/api/staff/report.csv?${query}`, { headers: { authorization: `Bearer ${staff.get() ?? ''}` } });
-      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Couldn’t make the file.');
-      const url = URL.createObjectURL(await res.blob());
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `vinanti-sales-${range.from}-to-${range.to}.csv`;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      await downloadFile(`/api/staff/${kind}.csv?${query}`, `vinanti-${kind === 'report' ? 'sales' : 'bills'}-${range.from}-to-${range.to}.csv`);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -661,8 +774,11 @@ function Sales({ today, cur }: { today: string; cur: string }) {
             <span className="sr-only">To</span>
             <input type="date" value={range.to} min={range.from} max={today} onChange={(e) => e.target.value && setRange((r) => ({ ...r, to: e.target.value }))} />
           </label>
-          <button className="btn-ghost sm" onClick={download} disabled={busy}>
-            {busy ? 'Preparing…' : 'Download CSV'}
+          <button className="btn-ghost sm" onClick={() => download('report')} disabled={busy} title="Every dish sold, one row each">
+            Dishes CSV
+          </button>
+          <button className="btn-ghost sm" onClick={() => download('bills')} disabled={busy} title="Every paid bill with its GST split, for your accountant">
+            Bills CSV
           </button>
         </div>
       </div>
@@ -672,11 +788,18 @@ function Sales({ today, cur }: { today: string; cur: string }) {
       {report && (
         <>
           <div className="a-stats">
-            <Stat label="Revenue" value={money(report.revenue, cur)} />
+            <Stat label="Sales" value={money(report.revenue, cur)} />
             <Stat label="Orders" value={report.orders} />
             <Stat label="Average order" value={report.orders ? money(Math.round(report.average), cur) : '—'} />
             <Stat label="Items sold" value={report.items} />
           </div>
+          {report.paid.bills > 0 && (
+            <div className="a-stats">
+              <Stat label={report.paid.bills === 1 ? 'Collected, 1 bill' : `Collected, ${report.paid.bills} bills`} value={money(report.paid.total, cur)} />
+              <Stat label="GST collected" value={money(report.paid.gst, cur)} />
+              {report.paid.service > 0 && <Stat label="Service charge" value={money(report.paid.service, cur)} />}
+            </div>
+          )}
 
           {report.orders === 0 ? (
             <p className="a-empty">No orders in this period.</p>
@@ -747,7 +870,10 @@ function Sales({ today, cur }: { today: string; cur: string }) {
               </div>
             </div>
           )}
-          <p className="muted small">Cancelled orders are left out. Days follow the restaurant’s clock.</p>
+          <p className="muted small">
+            Sales are menu prices, before GST and service charge. Collected is what paid bills came to, tax included. Cancelled orders are left out.
+            Days follow the restaurant’s clock.
+          </p>
         </>
       )}
     </section>

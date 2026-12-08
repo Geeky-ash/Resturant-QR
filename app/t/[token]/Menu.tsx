@@ -595,7 +595,10 @@ export default function Menu({ token, initial }: { token: string; initial: Data 
               <button className="btn-primary block" disabled={placing} onClick={placeOrder}>
                 {placing ? 'Sending to the kitchen…' : `Place order · ${money(total, cur)}`}
               </button>
-              <p className="muted small center">You pay at the table when you’re done.</p>
+              <p className="muted small center">
+                You pay at the table when you’re done.
+                {data.restaurant.gstRate > 0 && !data.restaurant.gstInclusive && ` GST of ${data.restaurant.gstRate}% is added to the bill.`}
+              </p>
             </>
           )}
         </div>
@@ -604,7 +607,7 @@ export default function Menu({ token, initial }: { token: string; initial: Data 
       {sealed && (
         <div className="g-press" role="status">
           <div className="g-press-label paper">
-            <p className="g-press-title">Sent to the kitchen</p>
+            <p className="g-press-title">{sealed.held ? 'Order placed' : 'Sent to the kitchen'}</p>
             <p className="g-press-sub">
               Order {pad(sealed.number)} · {sealed.tableName} · {money(sealed.total, sealed.currency)}
             </p>

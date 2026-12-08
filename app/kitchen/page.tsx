@@ -167,6 +167,18 @@ function Board() {
     }
   }
 
+  // Guests are really at the table: send its waiting orders to the cooks.
+  async function confirmTable(order: Order) {
+    const same = (x: Order) => x.held && x.tableId === order.tableId && x.billId === order.billId;
+    setOrders((list) => list.map((x) => (same(x) ? { ...x, held: undefined } : x)));
+    try {
+      await api(`/api/staff/orders/${order.id}/confirm`, { method: 'POST', auth: true });
+    } catch (e) {
+      setError((e as Error).message);
+      setOrders((list) => list.map((x) => (x.id === order.id ? order : x)));
+    }
+  }
+
   async function answer(call: WaiterCall) {
     setCalls((l) => l.filter((x) => x.id !== call.id));
     try {
@@ -245,7 +257,10 @@ function Board() {
 
       <div className="k-board">
         {COLUMNS.map((col) => {
-          const list = active.filter((o) => o.status === col.key).sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
+          // Orders waiting for a table check go first: nothing happens to them until someone looks.
+          const list = active
+            .filter((o) => o.status === col.key)
+            .sort((a, b) => Number(Boolean(b.held)) - Number(Boolean(a.held)) || Date.parse(a.createdAt) - Date.parse(b.createdAt));
           return (
             <section key={col.key} className={`k-col k-${col.key}`} aria-label={col.title}>
               <h2>
@@ -255,14 +270,15 @@ function Board() {
               {list.map((o) => {
                 const mins = minutesSince(o.createdAt, now);
                 const age = mins >= 20 ? 'late' : mins >= 10 ? 'warm' : '';
-                const tickable = col.key !== 'ready';
+                const held = Boolean(o.held);
+                const tickable = col.key !== 'ready' && !held;
                 const states = o.lines.map(lineState);
                 const counts = (['ready', 'cooking', 'queued'] as const)
                   .map((k) => [k, states.filter((x) => x === k).length] as const)
                   .filter(([, n]) => n);
                 const started = states.some((x) => x !== 'queued');
                 return (
-                  <article key={o.id} className={`k-ticket paper ${fresh.has(o.id) ? 'fresh' : ''}`}>
+                  <article key={o.id} className={`k-ticket paper ${fresh.has(o.id) ? 'fresh' : ''} ${held ? 'held' : ''}`}>
                     <header>
                       <span className="k-table">{o.tableName}</span>
                       <span className="k-no">#{pad(o.number)}</span>
@@ -270,6 +286,7 @@ function Board() {
                         {waitLabel(mins)}
                       </span>
                     </header>
+                    {held && <p className="k-hold">First order from this table. Check someone is sitting there before it goes to the cooks.</p>}
                     {tickable && o.lines.length > 1 && (
                       <p className="k-progress">
                         {started
@@ -313,6 +330,19 @@ function Board() {
                         <strong>Note</strong> {o.note}
                       </p>
                     )}
+                    {held ? (
+                      <footer>
+                        <button className="k-go" onClick={() => confirmTable(o)}>
+                          Confirm table
+                        </button>
+                        <button
+                          className="k-cancel"
+                          onClick={() => window.confirm(`Reject order #${pad(o.number)}? ${o.tableName} will see it was cancelled.`) && move(o, 'cancelled')}
+                        >
+                          Reject
+                        </button>
+                      </footer>
+                    ) : (
                     <footer>
                       <button className="k-go" onClick={() => move(o, col.next)}>
                         {col.action}
@@ -329,6 +359,7 @@ function Board() {
                         </button>
                       )}
                     </footer>
+                    )}
                   </article>
                 );
               })}

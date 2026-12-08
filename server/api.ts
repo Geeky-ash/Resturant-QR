@@ -4,9 +4,9 @@ import express, { type Request, type Response, type NextFunction } from 'express
 import QRCode from 'qrcode';
 import sharp from 'sharp';
 import type { Server } from 'socket.io';
-import type { Bill, Item, LineState, OpenBill, Order, OrderStatus, PayMethod, Portion, SalesReport, StaffRole, Table, TableBill, WaiterCall } from '../lib/types';
+import type { Bill, BillSlip, Item, LineState, OpenBill, Order, OrderStatus, PayMethod, Portion, SalesReport, StaffRole, Table, TableBill, Totals, WaiterCall } from '../lib/types';
 import { thumbSrc } from '../lib/photo';
-import { getDb, persist, newId, menuPayload, tableByToken, saveUpload, deleteUploads } from './store';
+import { getDb, persist, newId, menuPayload, tableByToken, saveUpload, deleteUploads, listUploads } from './store';
 
 /** The owner's PIN: opens everything. */
 export const STAFF_PIN = String(process.env.STAFF_PIN || '1234');
@@ -88,10 +88,52 @@ function requireAdmin(_req: Request, res: Response, next: NextFunction) {
 
 /* ---------- bills ---------- */
 
-const billOrders = (table: Table) =>
-  getDb().orders.filter((o) => o.tableId === table.id && o.billId === table.billId && o.status !== 'cancelled');
+const round2 = (n: number) => Math.round(n * 100) / 100;
 
-const sum = (orders: Order[]) => Math.round(orders.reduce((s, o) => s + o.total, 0) * 100) / 100;
+/** Orders that count: not cancelled, and not waiting for staff to confirm the table. */
+const counts = (o: Order) => o.status !== 'cancelled' && !o.held;
+
+const billOrders = (table: Table) => getDb().orders.filter((o) => o.tableId === table.id && o.billId === table.billId && counts(o));
+
+const sum = (orders: Order[]) => round2(orders.reduce((s, o) => s + o.total, 0));
+
+/**
+ * Service charge (only when the guest chose it), then GST on the dishes and the service charge,
+ * then the total rounded to the rupee. With GST-inclusive prices the GST is shown, not added.
+ */
+export function billTotals(subtotal: number, withService: boolean): Totals {
+  const { gstRate, gstInclusive, serviceRate: rate } = getDb().restaurant;
+  const serviceRate = withService ? rate : 0;
+  const service = round2((subtotal * serviceRate) / 100);
+  const base = subtotal + service;
+  const gst = gstRate ? round2(gstInclusive ? base - base / (1 + gstRate / 100) : (base * gstRate) / 100) : 0;
+  const exact = round2(gstInclusive ? base : base + gst);
+  const total = Math.round(exact);
+  return { subtotal, serviceRate, service, gstRate, gst, gstInclusive, roundOff: round2(total - exact), total };
+}
+
+const tableTotals = (table: Table) => billTotals(sum(billOrders(table)), Boolean(table.service));
+
+/** One line per dish, portion and price across all the rounds of a bill. */
+function slipLines(orders: Order[]): BillSlip['lines'] {
+  const merged = new Map<string, BillSlip['lines'][number]>();
+  for (const o of orders) {
+    for (const l of o.lines) {
+      const name = l.name + portionLabel(l.portion);
+      const key = `${name}|${l.price}`;
+      const line = merged.get(key) ?? { name, qty: 0, price: l.price, amount: 0 };
+      line.qty += l.qty;
+      line.amount = round2(line.amount + l.price * l.qty);
+      merged.set(key, line);
+    }
+  }
+  return [...merged.values()];
+}
+
+function slipRestaurant(): BillSlip['restaurant'] {
+  const { name, address, gstin, currency } = getDb().restaurant;
+  return { name, address, gstin, currency };
+}
 
 function upiLink(table: Table, total: number) {
   const { upiId, name } = getDb().restaurant;
@@ -103,14 +145,17 @@ function upiLink(table: Table, total: number) {
 export function tableBill(table: Table): TableBill {
   const { restaurant } = getDb();
   const orders = billOrders(table);
-  const total = sum(orders);
+  const totals = tableTotals(table);
+  const total = totals.total;
   return {
     table: { name: table.name },
-    restaurant: { name: restaurant.name, currency: restaurant.currency },
+    restaurant: { name: restaurant.name, currency: restaurant.currency, serviceRate: restaurant.serviceRate },
     billId: table.billId,
     openedAt: table.billOpenedAt,
     orders,
     total,
+    totals,
+    service: Boolean(table.service),
     upiLink: upiLink(table, total),
   };
 }
@@ -119,12 +164,15 @@ function openBills(): OpenBill[] {
   return getDb()
     .tables.map((t) => {
       const orders = billOrders(t);
+      const totals = tableTotals(t);
       return {
         tableId: t.id,
         tableName: t.name,
         billId: t.billId,
         openedAt: orders[0]?.createdAt ?? t.billOpenedAt,
-        total: sum(orders),
+        total: totals.total,
+        totals,
+        service: Boolean(t.service),
         orders: orders.length,
         cooking: orders.filter((o) => ['new', 'preparing', 'ready'].includes(o.status)).length,
       };
@@ -219,6 +267,9 @@ export function createApi(io: Server, port: number) {
       ...(item.drink ? { drink: true } : {}),
     }));
     const now = new Date().toISOString();
+    // Someone with a photo of the QR could order from anywhere. Until staff confirm the table's
+    // first order, its orders wait on the kitchen board instead of going straight to the cooks.
+    const held = db.restaurant.confirmFirstOrder && table.trustedBill !== table.billId;
     const order: Order = {
       id: newId(9),
       number: ++db.counter,
@@ -233,6 +284,7 @@ export function createApi(io: Server, port: number) {
       createdAt: now,
       updatedAt: now,
       history: [{ status: 'new', at: now }],
+      ...(held ? { held: true } : {}),
     };
     db.orders.push(order);
     persist();
@@ -266,10 +318,22 @@ export function createApi(io: Server, port: number) {
     res.json(tableBill(table));
   });
 
+  // Service charge is the guest's choice (Indian consumer rules forbid adding it by default).
+  api.post('/public/table/:token/service', (req, res) => {
+    const table = tableByToken(req.params.token);
+    if (!table) return bad(res, 'Table not found.', 404);
+    if (!getDb().restaurant.serviceRate) return bad(res, 'There’s no service charge here.', 409);
+    if (limited(`service:${table.id}`, 20, 60_000)) return bad(res, 'Please wait a moment and try again.', 429);
+    table.service = req.body?.on === true;
+    persist();
+    billChanged(table.id);
+    res.json(tableBill(table));
+  });
+
   // The same UPI link as a QR, for paying from a second phone.
   api.get('/public/table/:token/upi.svg', async (req, res) => {
     const table = tableByToken(req.params.token);
-    const link = table && upiLink(table, sum(billOrders(table)));
+    const link = table && upiLink(table, tableTotals(table).total);
     if (!link) return res.status(404).end();
     const svg = await QRCode.toString(link, { type: 'svg', margin: 1, errorCorrectionLevel: 'M', color: { dark: '#17120d', light: '#ffffffff' } });
     res.type('image/svg+xml').set('Cache-Control', 'no-store').send(svg);
@@ -338,12 +402,37 @@ export function createApi(io: Server, port: number) {
     if (!order) return bad(res, 'Order not found.', 404);
     const status = req.body?.status as OrderStatus;
     if (!STATUSES.includes(status)) return bad(res, 'Unknown status.');
+    if (order.held && status !== 'cancelled') return bad(res, `Confirm ${order.tableName} first: this order is waiting for staff.`, 409);
     const now = new Date().toISOString();
+    if (status === 'cancelled') delete order.held;
     order.status = status;
     order.updatedAt = now;
     order.history.push({ status, at: now });
     persist();
     broadcastOrder(order);
+    billChanged(order.tableId);
+    res.json(order);
+  });
+
+  // Staff saw guests at the table: release its waiting orders to the kitchen and trust the
+  // table until its bill is paid. Rejecting is cancelling the order.
+  api.post('/staff/orders/:id/confirm', (req, res) => {
+    const db = getDb();
+    const order = db.orders.find((o) => o.id === req.params.id);
+    if (!order) return bad(res, 'Order not found.', 404);
+    if (!order.held) return res.json(order); // another screen got there first
+    const table = db.tables.find((t) => t.id === order.tableId);
+    const now = new Date().toISOString();
+    const waiting = db.orders.filter((o) => o.held && o.tableId === order.tableId && o.billId === order.billId);
+    for (const o of waiting) {
+      delete o.held;
+      // If the bill was paid while this waited, it joins the table's new bill.
+      if (table) o.billId = table.billId;
+      o.updatedAt = now;
+    }
+    if (table) table.trustedBill = table.billId;
+    persist();
+    waiting.forEach(broadcastOrder);
     billChanged(order.tableId);
     res.json(order);
   });
@@ -356,6 +445,7 @@ export function createApi(io: Server, port: number) {
     if (!order) return bad(res, 'Order not found.', 404);
     const line = order.lines[Number(req.params.n)];
     if (!line || !/^\d+$/.test(req.params.n)) return bad(res, 'That dish isn’t on this order.', 404);
+    if (order.held) return bad(res, `Confirm ${order.tableName} first: this order is waiting for staff.`, 409);
     if (!['new', 'preparing'].includes(order.status)) {
       return bad(res, `Order #${String(order.number).padStart(3, '0')} is already ${order.status === 'cancelled' ? 'cancelled' : 'done'}.`, 409);
     }
@@ -392,7 +482,62 @@ export function createApi(io: Server, port: number) {
 
   api.get('/staff/bills', (_req, res) => {
     const since = Date.now() - 36 * 3600_000;
-    res.json({ open: openBills(), closed: getDb().bills.filter((b) => Date.parse(b.closedAt) > since).reverse() });
+    res.json({
+      open: openBills(),
+      closed: getDb().bills.filter((b) => Date.parse(b.closedAt) > since).reverse(),
+      serviceRate: getDb().restaurant.serviceRate,
+    });
+  });
+
+  api.post('/staff/tables/:id/service', (req, res) => {
+    const table = getDb().tables.find((t) => t.id === req.params.id);
+    if (!table) return bad(res, 'Table not found.', 404);
+    if (!getDb().restaurant.serviceRate) return bad(res, 'Set a service charge in Settings first.', 409);
+    table.service = req.body?.on === true;
+    persist();
+    billChanged(table.id);
+    res.json({ ok: true });
+  });
+
+  // The open bill, itemised, for printing. The first print gives it its bill number.
+  api.get('/staff/tables/:id/slip', (req, res) => {
+    const db = getDb();
+    const table = db.tables.find((t) => t.id === req.params.id);
+    if (!table) return bad(res, 'Table not found.', 404);
+    const orders = billOrders(table);
+    if (!orders.length) return bad(res, `${table.name} has nothing on its bill.`, 409);
+    if (!table.billNumber) {
+      table.billNumber = ++db.billCounter;
+      persist();
+    }
+    const slip: BillSlip = {
+      number: table.billNumber,
+      restaurant: slipRestaurant(),
+      tableName: table.name,
+      openedAt: orders[0].createdAt,
+      lines: slipLines(orders),
+      totals: tableTotals(table),
+    };
+    res.json(slip);
+  });
+
+  // A paid bill, to print again.
+  api.get('/staff/bills/:id/slip', (req, res) => {
+    const db = getDb();
+    const bill = db.bills.find((b) => b.id === req.params.id);
+    if (!bill) return bad(res, 'Bill not found.', 404);
+    const orders = db.orders.filter((o) => o.billId === bill.id && o.tableId === bill.tableId && counts(o));
+    const slip: BillSlip = {
+      number: bill.number,
+      restaurant: slipRestaurant(),
+      tableName: bill.tableName,
+      openedAt: bill.openedAt,
+      closedAt: bill.closedAt,
+      method: bill.method,
+      lines: slipLines(orders),
+      totals: bill.totals,
+    };
+    res.json(slip);
   });
 
   api.post('/staff/tables/:id/close', (req, res) => {
@@ -404,20 +549,25 @@ export function createApi(io: Server, port: number) {
     const orders = billOrders(table);
     if (!orders.length) return bad(res, `${table.name} has nothing to pay.`, 409);
     const now = new Date().toISOString();
+    const totals = tableTotals(table);
     const bill: Bill = {
       id: table.billId,
+      number: table.billNumber ?? ++db.billCounter,
       tableId: table.id,
       tableName: table.name,
       openedAt: orders[0].createdAt,
       closedAt: now,
-      total: sum(orders),
+      total: totals.total,
+      totals,
       orders: orders.length,
       method,
     };
     db.bills.push(bill);
-    // The next guests at this table start a fresh bill.
+    // The next guests at this table start a fresh bill, which staff confirm again.
     table.billId = newId(6);
     table.billOpenedAt = now;
+    delete table.service;
+    delete table.billNumber;
     persist();
     io.to(`table:${table.id}`).emit('bill:closed', { billId: bill.id, method });
     billChanged(table.id);
@@ -462,17 +612,73 @@ export function createApi(io: Server, port: number) {
       .send(csv);
   });
 
+  // One row per paid bill with its tax split, for the accountant's GST return.
+  api.get('/staff/bills.csv', requireAdmin, (req, res) => {
+    const r = report(req.query.from, req.query.to);
+    if (r.error !== undefined) return bad(res, r.error);
+    const rows = [['Bill no.', 'Date', 'Time', 'Table', 'Orders', 'Dishes', 'Service charge', 'GST rate %', 'CGST', 'SGST', 'GST in prices', 'Round off', 'Total', 'Paid by']];
+    for (const b of r.paidBills) {
+      const t = b.totals;
+      const cgst = round2(t.gst / 2);
+      rows.push([
+        b.number ? String(b.number) : '',
+        dayKey(b.closedAt),
+        timeFormat.format(new Date(b.closedAt)),
+        b.tableName,
+        String(b.orders),
+        String(t.subtotal),
+        String(t.service),
+        String(t.gstRate),
+        String(cgst),
+        String(round2(t.gst - cgst)),
+        t.gstInclusive ? 'yes' : 'no',
+        String(t.roundOff),
+        String(b.total),
+        b.method,
+      ]);
+    }
+    const csv = '\ufeff' + rows.map((row) => row.map(csvCell).join(',')).join('\r\n') + '\r\n';
+    res
+      .type('text/csv; charset=utf-8')
+      .set('Content-Disposition', `attachment; filename="vinanti-bills-${r.from}-to-${r.to}.csv"`)
+      .send(csv);
+  });
+
+  // Everything the app keeps, in one file: a copy that doesn't depend on the free database.
+  api.get('/staff/backup', requireAdmin, async (_req, res) => {
+    const { secret: _secret, ...data } = getDb();
+    let photos: Record<string, string>;
+    try {
+      photos = Object.fromEntries((await listUploads()).map((u) => [u.name, u.data.toString('base64')]));
+    } catch (err) {
+      console.error('Reading photos for a backup failed:', (err as Error).message);
+      return bad(res, 'Couldn’t read the photos for the backup. Try again in a moment.', 503);
+    }
+    const backup = {
+      about:
+        'Vinanti backup: settings, menu, tables (with their QR tokens), every order and paid bill, and uploaded dish photos (WebP, base64). Staff PINs are not included.',
+      exportedAt: new Date().toISOString(),
+      ...data,
+      photos,
+    };
+    res
+      .type('application/json')
+      .set('Cache-Control', 'no-store')
+      .set('Content-Disposition', `attachment; filename="vinanti-backup-${dayKey(new Date())}.json"`)
+      .send(JSON.stringify(backup));
+  });
+
   function report(fromQ: unknown, toQ: unknown) {
     const today = dayKey(new Date());
     const ok = (v: unknown) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
     const from = ok(fromQ) ? (fromQ as string) : today;
     const to = ok(toQ) ? (toQ as string) : from;
-    if (from > to) return { error: 'The start date is after the end date.', report: undefined, from, to, orders: [] as Order[] };
+    if (from > to) return { error: 'The start date is after the end date.', report: undefined, from, to, orders: [] as Order[], paidBills: [] as Bill[] };
     const days = daysBetween(from, to);
     const db = getDb();
     const orders = db.orders.filter((o) => {
       const d = dayKey(o.createdAt);
-      return o.status !== 'cancelled' && d >= from && d <= to;
+      return counts(o) && d >= from && d <= to;
     });
     const byDay = new Map(days.map((d) => [d, { date: d, orders: 0, revenue: 0 }]));
     const byDish = new Map<string, { name: string; qty: number; revenue: number }>();
@@ -493,9 +699,11 @@ export function createApi(io: Server, port: number) {
       }
     }
     const revenue = sum(orders);
+    const paidBills = db.bills.filter((b) => dayKey(b.closedAt) >= from && dayKey(b.closedAt) <= to);
+    const add = (list: Bill[], pick: (b: Bill) => number) => round2(list.reduce((s, b) => s + pick(b), 0));
     const methods = METHODS.map((method) => {
-      const bills = db.bills.filter((b) => b.method === method && dayKey(b.closedAt) >= from && dayKey(b.closedAt) <= to);
-      return { method, bills: bills.length, total: Math.round(bills.reduce((s, b) => s + b.total, 0) * 100) / 100 };
+      const bills = paidBills.filter((b) => b.method === method);
+      return { method, bills: bills.length, total: add(bills, (b) => b.total) };
     });
     const result: SalesReport = {
       from,
@@ -507,24 +715,48 @@ export function createApi(io: Server, port: number) {
       days: [...byDay.values()],
       best: [...byDish.values()].sort((a, b) => b.qty - a.qty || b.revenue - a.revenue).slice(0, 15),
       methods,
+      paid: {
+        bills: paidBills.length,
+        total: add(paidBills, (b) => b.total),
+        gst: add(paidBills, (b) => b.totals.gst),
+        service: add(paidBills, (b) => b.totals.service),
+      },
     };
-    return { error: undefined, report: result, from, to, orders };
+    return { error: undefined, report: result, from, to, orders, paidBills };
   }
 
   api.put('/staff/restaurant', requireAdmin, (req, res) => {
     const db = getDb();
-    const name = clean(req.body?.name, LIMITS.name);
+    const body = req.body ?? {};
+    const prev = db.restaurant;
+    const name = clean(body.name, LIMITS.name);
     if (!name) return bad(res, 'The restaurant needs a name.');
-    db.restaurant = {
-      name,
-      tagline: clean(req.body?.tagline, LIMITS.desc),
-      address: clean(req.body?.address, LIMITS.desc),
-      currency: clean(req.body?.currency, 4) || db.restaurant.currency,
-      upiId: clean(req.body?.upiId, 80).replace(/\s+/g, ''),
-    };
-    if (db.restaurant.upiId && !/^[\w.-]{2,}@[\w.-]{2,}$/.test(db.restaurant.upiId)) {
+    const upiId = clean(body.upiId, 80).replace(/\s+/g, '');
+    if (upiId && !/^[\w.-]{2,}@[\w.-]{2,}$/.test(upiId)) {
       return bad(res, 'That doesn’t look like a UPI ID. It should look like name@bank.');
     }
+    // Fields an older admin screen doesn't send keep their saved value.
+    const percent = (v: unknown, fallback: number) => (v === undefined ? fallback : v === '' || v === null ? 0 : round2(Number(v)));
+    const gstRate = percent(body.gstRate, prev.gstRate);
+    if (!Number.isFinite(gstRate) || gstRate < 0 || gstRate > 28) return bad(res, 'GST must be between 0 and 28 percent.');
+    const serviceRate = percent(body.serviceRate, prev.serviceRate);
+    if (!Number.isFinite(serviceRate) || serviceRate < 0 || serviceRate > 20) return bad(res, 'Service charge must be between 0 and 20 percent.');
+    const gstin = String(body.gstin ?? prev.gstin).replace(/\s+/g, '').toUpperCase().slice(0, 20);
+    if (gstin && !/^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(gstin)) {
+      return bad(res, 'That doesn’t look like a GSTIN. It has 15 characters, like 30ABCDE1234F1Z5.');
+    }
+    db.restaurant = {
+      name,
+      tagline: clean(body.tagline, LIMITS.desc),
+      address: clean(body.address, LIMITS.desc),
+      currency: clean(body.currency, 4) || prev.currency,
+      upiId,
+      gstRate,
+      gstInclusive: body.gstInclusive === undefined ? prev.gstInclusive : body.gstInclusive === true,
+      gstin,
+      serviceRate,
+      confirmFirstOrder: body.confirmFirstOrder === undefined ? prev.confirmFirstOrder : body.confirmFirstOrder === true,
+    };
     persist();
     menuChanged();
     res.json(db.restaurant);
