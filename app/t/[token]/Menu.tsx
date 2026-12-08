@@ -3,15 +3,31 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { api, connect, money, readJson } from '@/lib/client';
+import { api, connect, money, pad, readJson } from '@/lib/client';
 import type { Item, MenuPayload, Order } from '@/lib/types';
-import { DietMark, DishPhoto, Icon, Notice, Sheet, SheetHead, Stepper } from '@/components/ui';
+import { DietMark, DishPhoto, Icon, Notice, Seal, Sheet, SheetHead, Stepper } from '@/components/ui';
 
 type Data = MenuPayload & { table: { name: string } };
 type Cart = Record<string, number>;
 
 const cartKey = (token: string) => `vinanti.cart.${token}`;
 const ordersKey = (token: string) => `vinanti.orders.${token}`;
+const placeKey = (token: string) => `vinanti.at.${token}`;
+
+const prefersReducedMotion = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/** "Restaurant & Bar · Punjabi, Mughlai & Chinese" → ribbon and cuisine line; the town comes from the address. */
+function labelLines(tagline: string, address: string) {
+  const [kind, ...rest] = tagline.split('·').map((s) => s.trim());
+  const town = address.split(',').pop()?.trim();
+  return { ribbon: [kind, town].filter(Boolean).join(' · '), cuisine: rest.join(' · ') };
+}
+
+/** "Table 12" → "Table" over a large "12"; any other name is shown whole. */
+function tableParts(name: string) {
+  const m = name.match(/^(.*?)\s*(\d+)$/);
+  return m ? { word: m[1] || 'Table', no: m[2] } : { word: '', no: name };
+}
 
 export default function Menu({ token, initial }: { token: string; initial: Data }) {
   const router = useRouter();
@@ -21,14 +37,18 @@ export default function Menu({ token, initial }: { token: string; initial: Data 
   const [note, setNote] = useState('');
   const [vegOnly, setVegOnly] = useState(false);
   const [query, setQuery] = useState('');
+  const [searchOpen, setSearchOpen] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
   const [detail, setDetail] = useState<Item | null>(null);
   const [placing, setPlacing] = useState(false);
   const [placeError, setPlaceError] = useState('');
+  const [sealed, setSealed] = useState<Order | null>(null);
   const [activeCat, setActiveCat] = useState('');
   const [toast, setToast] = useState('');
   const [gone, setGone] = useState('');
   const sectionRefs = useRef<Record<string, HTMLElement | null>>({});
+  const heroRef = useRef<HTMLElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
 
   // Cart and past orders live in this phone's storage, so a refresh or a second scan keeps them.
   useEffect(() => {
@@ -48,6 +68,30 @@ export default function Menu({ token, initial }: { token: string; initial: Data 
       socket.disconnect();
     };
   }, [token]);
+
+  // The label recedes as the guest scrolls: one CSS variable, written once per frame.
+  useEffect(() => {
+    const root = document.documentElement;
+    if (prefersReducedMotion()) return;
+    root.classList.add('motion');
+    let raf = 0;
+    const update = () => {
+      raf = 0;
+      const h = heroRef.current?.offsetHeight || 1;
+      root.style.setProperty('--hero-p', Math.min(1, Math.max(0, window.scrollY / (h * 0.8))).toFixed(3));
+    };
+    const onScroll = () => {
+      if (!raf) raf = requestAnimationFrame(update);
+    };
+    update();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      cancelAnimationFrame(raf);
+      root.classList.remove('motion');
+      root.style.removeProperty('--hero-p');
+    };
+  }, []);
 
   const saveCart = (next: Cart) => {
     setCart(next);
@@ -69,6 +113,8 @@ export default function Menu({ token, initial }: { token: string; initial: Data 
   const count = lines.reduce((n, l) => n + l.qty, 0);
   const total = lines.reduce((n, l) => n + l.qty * l.item.price, 0);
   const cur = data.restaurant.currency;
+  const { ribbon, cuisine } = labelLines(data.restaurant.tagline, data.restaurant.address);
+  const table = tableParts(data.table.name);
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -79,7 +125,7 @@ export default function Menu({ token, initial }: { token: string; initial: Data 
     .map((c) => ({ name: c, items: visible.filter((i) => i.category === c) }))
     .filter((s) => s.items.length);
   const favourites = visible.filter((i) => i.popular && i.available);
-  const hero = data.items.find((i) => i.photo && i.available) ?? null;
+  const hero = data.items.find((i) => i.popular && i.photo && i.available) ?? data.items.find((i) => i.photo && i.available) ?? null;
 
   useEffect(() => {
     const els = Object.values(sectionRefs.current).filter(Boolean) as HTMLElement[];
@@ -91,16 +137,49 @@ export default function Menu({ token, initial }: { token: string; initial: Data 
           .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
         if (hit) setActiveCat((hit.target as HTMLElement).dataset.cat ?? '');
       },
-      { rootMargin: '-140px 0px -55% 0px' },
+      { rootMargin: '-150px 0px -55% 0px' },
     );
     els.forEach((el) => obs.observe(el));
     return () => obs.disconnect();
   }, [sections.length, vegOnly, query]);
 
-  // Keep the active chip in view as the guest scrolls through a long menu.
+  // Each section label settles onto the glass the first time it comes into view.
   useEffect(() => {
-    document.querySelector(`.c-cats [data-chip="${CSS.escape(activeCat)}"]`)?.scrollIntoView({ inline: 'center', block: 'nearest' });
-  }, [activeCat]);
+    if (!document.documentElement.classList.contains('motion')) return;
+    const obs = new IntersectionObserver(
+      (entries) =>
+        entries.forEach((e) => {
+          if (e.isIntersecting) {
+            e.target.classList.add('is-in');
+            obs.unobserve(e.target);
+          }
+        }),
+      { rootMargin: '0px 0px -8% 0px' },
+    );
+    document.querySelectorAll('.g-settle:not(.is-in)').forEach((el) => obs.observe(el));
+    return () => obs.disconnect();
+  }, [sections.length, vegOnly, query]);
+
+  // Keep the active section in view in the neck strip, and remember it for when the guest comes back.
+  useEffect(() => {
+    if (!activeCat) return;
+    document.querySelector(`.g-cats [data-chip="${CSS.escape(activeCat)}"]`)?.scrollIntoView({ inline: 'center', block: 'nearest' });
+    sessionStorage.setItem(placeKey(token), activeCat);
+  }, [activeCat, token]);
+
+  // Coming back from the order tracker: reopen at the section the guest left.
+  useEffect(() => {
+    const at = sessionStorage.getItem(placeKey(token));
+    if (!at || window.scrollY > 0) return;
+    const el = sectionRefs.current[at];
+    if (el) requestAnimationFrame(() => el.scrollIntoView({ block: 'start' }));
+    // Only on arrival.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (searchOpen) searchRef.current?.focus();
+  }, [searchOpen]);
 
   async function placeOrder() {
     setPlacing(true);
@@ -113,7 +192,10 @@ export default function Menu({ token, initial }: { token: string; initial: Data 
       localStorage.setItem(ordersKey(token), JSON.stringify([order.id, ...pastOrders].slice(0, 10)));
       saveCart({});
       setNote('');
-      router.push(`/t/${token}/order/${order.id}`);
+      setCartOpen(false);
+      // The one irreversible moment: the seal presses, then the tracker opens.
+      setSealed(order);
+      setTimeout(() => router.push(`/t/${token}/order/${order.id}`), prefersReducedMotion() ? 600 : 1500);
     } catch (e) {
       setPlaceError((e as Error).message);
       setPlacing(false);
@@ -130,6 +212,11 @@ export default function Menu({ token, initial }: { token: string; initial: Data 
     setTimeout(() => setToast(''), 3200);
   }
 
+  function closeSearch() {
+    setQuery('');
+    setSearchOpen(false);
+  }
+
   if (gone) {
     return (
       <main className="guest c-center">
@@ -140,58 +227,82 @@ export default function Menu({ token, initial }: { token: string; initial: Data 
 
   return (
     <div className="guest">
-      <header className="hero">
-        {hero && <DishPhoto photo={hero.photo} name="" className="hero-photo" eager large />}
-        <div className="hero-body">
-          <h1 className="hero-name">{data.restaurant.name}</h1>
-          {data.restaurant.tagline && <p className="hero-tagline">{data.restaurant.tagline}</p>}
-          {data.restaurant.address && (
-            <p className="hero-address">
-              <Icon name="pin" size={16} /> {data.restaurant.address}
-            </p>
+      <header className="g-hero" ref={heroRef}>
+        <div className="g-stage">
+          <div className="g-label paper">
+            <p className="g-ribbon caps">{ribbon}</p>
+            <h1 className="g-name">{data.restaurant.name}</h1>
+            {cuisine && <p className="g-cuisine">{cuisine}</p>}
+            <div className="rule g-label-rule" aria-hidden />
+            {hero && (
+              <figure className="g-vignette">
+                <DishPhoto photo={hero.photo} name="" eager large />
+              </figure>
+            )}
+            {data.restaurant.address && <p className="g-address">{data.restaurant.address}</p>}
+          </div>
+          <Seal className="g-seal">
+            {table.word && <span className="caps">{table.word}</span>}
+            <b className={table.no.length > 3 ? 'long' : ''}>{table.no}</b>
+          </Seal>
+        </div>
+
+        <div className="g-service">
+          <button className="g-tag" onClick={() => callStaff('assist')}>
+            <Icon name="bell" size={17} /> Call staff
+          </button>
+          <button className="g-tag" onClick={() => callStaff('bill')}>
+            <Icon name="receipt" size={17} /> Ask for the bill
+          </button>
+          {pastOrders.length > 0 && (
+            <Link className="g-tag track" href={`/t/${token}/order/${pastOrders[0]}`}>
+              <span className="pulse" aria-hidden /> Track your order
+            </Link>
           )}
         </div>
       </header>
 
-      <div className="table-bar">
-        <p className="table-chip">
-          Ordering for <strong>{data.table.name}</strong>
-        </p>
-        <div className="table-actions">
-          <button className="btn-ghost sm" onClick={() => callStaff('assist')}>
-            <Icon name="bell" size={17} /> Call staff
-          </button>
-          <button className="btn-ghost sm" onClick={() => callStaff('bill')}>
-            <Icon name="receipt" size={17} /> Bill
+      <div className="g-neck">
+        <div className="g-neck-row">
+          {searchOpen ? (
+            <label className="search g-search">
+              <span className="sr-only">Search the menu</span>
+              <Icon name="search" size={18} />
+              <input
+                ref={searchRef}
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                onKeyDown={(e) => e.key === 'Escape' && closeSearch()}
+                placeholder={`Search ${data.items.length} dishes`}
+                type="search"
+              />
+              <button className="g-search-close" onClick={closeSearch} aria-label="Close search">
+                <Icon name="close" size={16} />
+              </button>
+            </label>
+          ) : (
+            <>
+              <p className="g-neck-brand" aria-hidden>
+                <span className="g-neck-name">{data.restaurant.name}</span>
+                <span className="g-neck-table">{data.table.name}</span>
+              </p>
+              <button className="g-icon" onClick={() => setSearchOpen(true)} aria-label="Search the menu">
+                <Icon name="search" size={19} />
+              </button>
+            </>
+          )}
+          <button className={`g-veg ${vegOnly ? 'on' : ''}`} aria-pressed={vegOnly} onClick={() => setVegOnly((v) => !v)}>
+            <DietMark veg /> Veg only
           </button>
         </div>
-      </div>
-
-      {pastOrders.length > 0 && (
-        <Link className="c-track" href={`/t/${token}/order/${pastOrders[0]}`}>
-          <span className="pulse" aria-hidden /> Track your last order <Icon name="arrow" size={18} />
-        </Link>
-      )}
-
-      <div className="c-sticky">
-        <div className="c-tools">
-          <label className="search">
-            <span className="sr-only">Search the menu</span>
-            <Icon name="search" size={18} />
-            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={`Search ${data.items.length} dishes`} type="search" />
-          </label>
-          <button className={`toggle ${vegOnly ? 'on' : ''}`} aria-pressed={vegOnly} onClick={() => setVegOnly((v) => !v)}>
-            <DietMark veg /> Veg
-          </button>
-        </div>
-        <nav className="c-cats" aria-label="Menu sections">
+        <nav className="g-cats" aria-label="Menu sections">
           {sections.map((s) => (
             <button
               key={s.name}
               data-chip={s.name}
               className={activeCat === s.name ? 'active' : ''}
               aria-current={activeCat === s.name ? 'true' : undefined}
-              onClick={() => sectionRefs.current[s.name]?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+              onClick={() => sectionRefs.current[s.name]?.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' })}
             >
               {s.name}
             </button>
@@ -199,20 +310,22 @@ export default function Menu({ token, initial }: { token: string; initial: Data 
         </nav>
       </div>
 
-      <main className="c-menu">
+      <main className="g-menu">
         {favourites.length > 0 && !query && (
-          <section className="favs" aria-labelledby="favs-title">
+          <section className="g-favs g-settle" aria-labelledby="favs-title">
             <h2 id="favs-title">House favourites</h2>
-            <ul className="fav-rail">
+            <ul className="g-shelf">
               {favourites.map((item) => (
                 <li key={item.id}>
-                  <button className="fav-card" onClick={() => setDetail(item)}>
-                    <DishPhoto photo={item.photo} name={item.name} />
-                    <span className="fav-name">
+                  <button className="g-bottle" onClick={() => setDetail(item)}>
+                    <span className="g-bottle-photo">
+                      <DishPhoto photo={item.photo} name={item.name} />
+                    </span>
+                    <span className="g-bottle-name">
                       <DietMark veg={item.veg} />
                       {item.name}
                     </span>
-                    <span className="price">{money(item.price, cur)}</span>
+                    <span className="g-bottle-price">{money(item.price, cur)}</span>
                   </button>
                 </li>
               ))}
@@ -221,9 +334,9 @@ export default function Menu({ token, initial }: { token: string; initial: Data 
         )}
 
         {sections.length === 0 && (
-          <div className="c-empty">
+          <div className="g-empty paper">
             <p>Nothing matches “{query}”{vegOnly ? ' in veg dishes' : ''}.</p>
-            <button className="btn-ghost sm" onClick={() => (setQuery(''), setVegOnly(false))}>
+            <button className="btn-ghost sm" onClick={() => (closeSearch(), setVegOnly(false))}>
               Show the full menu
             </button>
           </div>
@@ -236,45 +349,61 @@ export default function Menu({ token, initial }: { token: string; initial: Data 
             ref={(el) => {
               sectionRefs.current[s.name] = el;
             }}
-            className="c-section"
+            className="g-section g-settle paper"
+            aria-labelledby={`sec-${s.name}`}
           >
-            <h2>
-              {s.name} <span className="count">{s.items.length}</span>
-            </h2>
-            <ul>
-              {s.items.map((item) => (
-                <li key={item.id} className={`dish ${item.available ? '' : 'soldout'}`}>
-                  <button className="dish-text" onClick={() => setDetail(item)} aria-label={`${item.name}, ${money(item.price, cur)}. More about this dish`}>
-                    <span className="dish-name">
-                      <DietMark veg={item.veg} />
-                      {item.name}
-                    </span>
-                    <span className="price">{money(item.price, cur)}</span>
-                    {item.description && <span className="dish-desc">{item.description}</span>}
-                    {(item.spicy || item.popular) && (
-                      <span className="tags">
-                        {item.popular && <span className="tag">House favourite</span>}
-                        {item.spicy && <span className="tag hot">Hot</span>}
+            <header className="g-section-head">
+              <h2 id={`sec-${s.name}`}>{s.name}</h2>
+              <p className="caps">
+                {s.items.length} {s.items.length === 1 ? 'dish' : 'dishes'}
+              </p>
+              <div className="rule g-section-rule" aria-hidden />
+            </header>
+            <ul className="g-dishes">
+              {s.items.map((item) => {
+                const qty = cart[item.id] ?? 0;
+                return (
+                  <li key={item.id} className={`g-dish ${item.available ? '' : 'soldout'} ${qty && item.available ? 'in-order' : ''}`}>
+                    {qty > 0 && item.available && (
+                      <span className="g-tab" aria-hidden>
+                        {qty}×
                       </span>
                     )}
-                  </button>
-                  <div className="dish-media">
-                    <button className="dish-photo-btn" onClick={() => setDetail(item)} tabIndex={-1} aria-hidden="true">
-                      <DishPhoto photo={item.photo} name={item.name} />
+                    <button className="g-dish-text" onClick={() => setDetail(item)} aria-label={`${item.name}, ${money(item.price, cur)}. More about this dish`}>
+                      <span className="g-dish-name">
+                        <DietMark veg={item.veg} />
+                        {item.name}
+                      </span>
+                      <span className="g-dish-price">{money(item.price, cur)}</span>
+                      {item.description && <span className="g-dish-desc">{item.description}</span>}
+                      {(item.spicy || item.popular) && (
+                        <span className="g-marks">
+                          {item.popular && <span className="g-mark">House favourite</span>}
+                          {item.spicy && <span className="g-mark hot">Hot</span>}
+                        </span>
+                      )}
                     </button>
-                    {item.available ? (
-                      <Stepper value={cart[item.id] ?? 0} onChange={(q) => setQty(item.id, q)} label={item.name} />
-                    ) : (
-                      <span className="soldout-label">Sold out</span>
-                    )}
-                  </div>
-                </li>
-              ))}
+                    <div className="g-dish-media">
+                      <button className="g-dish-photo" onClick={() => setDetail(item)} tabIndex={-1} aria-hidden="true">
+                        <DishPhoto photo={item.photo} name={item.name} />
+                      </button>
+                      {item.available ? (
+                        <Stepper value={qty} onChange={(q) => setQty(item.id, q)} label={item.name} />
+                      ) : (
+                        <span className="g-overprint">Sold out</span>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
             </ul>
           </section>
         ))}
 
-        <footer className="c-foot">
+        <footer className="g-foot">
+          <div className="rule" aria-hidden />
+          <p className="g-foot-name">{data.restaurant.name}</p>
+          {data.restaurant.address && <p>{data.restaurant.address}</p>}
           <p>Prices include taxes. Please tell us about any allergies before you order.</p>
           <p>
             Some dish photos are representative. <Link href="/credits">Photo credits</Link>
@@ -283,18 +412,21 @@ export default function Menu({ token, initial }: { token: string; initial: Data 
       </main>
 
       {count > 0 && (
-        <button className="cartbar" onClick={() => setCartOpen(true)}>
-          <span className="cartbar-count">{count}</span>
-          <span>
-            {count === 1 ? 'item' : 'items'} · {money(total, cur)}
+        <button className="g-cartbar" onClick={() => setCartOpen(true)}>
+          <Seal tone="ox" className="g-cartbar-seal" key={count}>
+            <b>{count}</b>
+          </Seal>
+          <span className="g-cartbar-text">
+            <strong>{money(total, cur)}</strong>
+            <span>{count === 1 ? '1 item in your order' : `${count} items in your order`}</span>
           </span>
-          <span className="cartbar-cta">
-            View order <Icon name="arrow" size={18} />
+          <span className="g-cartbar-cta">
+            Review <Icon name="arrow" size={18} />
           </span>
         </button>
       )}
 
-      <Sheet open={Boolean(detail)} onClose={() => setDetail(null)} title={detail?.name ?? ''} className="detail">
+      <Sheet open={Boolean(detail)} onClose={() => setDetail(null)} title={detail?.name ?? ''} className="detail paper">
         {detail && (
           <div className="detail-body">
             <div className="detail-media">
@@ -308,17 +440,23 @@ export default function Menu({ token, initial }: { token: string; initial: Data 
                 <DietMark veg={detail.veg} />
                 {detail.name}
               </h2>
-              <p className="price lg">{money(detail.price, cur)}</p>
-              {detail.description && <p className="dish-desc">{detail.description}</p>}
-              <p className="muted small">
+              <p className="detail-price">{money(detail.price, cur)}</p>
+              <p className="detail-cat">
                 {detail.category}
-                {detail.photo?.credit ? ' · Representative photo' : ''}
+                {detail.photo?.credit ? ' · representative photo' : ''}
               </p>
+              {detail.description && <p className="detail-desc">{detail.description}</p>}
+              {(detail.spicy || detail.popular) && (
+                <p className="g-marks">
+                  {detail.popular && <span className="g-mark">House favourite</span>}
+                  {detail.spicy && <span className="g-mark hot">Hot</span>}
+                </p>
+              )}
               {detail.available ? (
                 <div className="detail-action">
                   <Stepper value={cart[detail.id] ?? 0} onChange={(q) => setQty(detail.id, q)} label={detail.name} size="lg" />
                   {(cart[detail.id] ?? 0) > 0 && (
-                    <button className="btn-primary" onClick={() => setDetail(null)}>
+                    <button className="btn-ghost" onClick={() => setDetail(null)}>
                       Done
                     </button>
                   )}
@@ -331,7 +469,7 @@ export default function Menu({ token, initial }: { token: string; initial: Data 
         )}
       </Sheet>
 
-      <Sheet open={cartOpen} onClose={() => setCartOpen(false)} title={`Your order · ${data.table.name}`}>
+      <Sheet open={cartOpen} onClose={() => setCartOpen(false)} title={`Your order · ${data.table.name}`} className="paper">
         <div className="sheet-body">
           <SheetHead title={`Your order · ${data.table.name}`} onClose={() => setCartOpen(false)} />
           {soldOut.length > 0 && (
@@ -346,7 +484,9 @@ export default function Menu({ token, initial }: { token: string; initial: Data 
               <ul className="sheet-lines">
                 {lines.map(({ item, qty }) => (
                   <li key={item.id}>
-                    <DishPhoto photo={item.photo} name={item.name} className="thumb" />
+                    <span className="sheet-thumb">
+                      <DishPhoto photo={item.photo} name={item.name} />
+                    </span>
                     <div className="sheet-line-text">
                       <strong>
                         <DietMark veg={item.veg} />
@@ -379,6 +519,20 @@ export default function Menu({ token, initial }: { token: string; initial: Data 
           )}
         </div>
       </Sheet>
+
+      {sealed && (
+        <div className="g-press" role="status">
+          <div className="g-press-label paper">
+            <p className="g-press-title">Sent to the kitchen</p>
+            <p className="g-press-sub">
+              Order {pad(sealed.number)} · {sealed.tableName} · {money(sealed.total, sealed.currency)}
+            </p>
+            <Seal tone="ox" className="g-press-seal">
+              <Icon name="check" size={34} strokeWidth={2.2} />
+            </Seal>
+          </div>
+        </div>
+      )}
 
       {toast && (
         <div className="toast" role="status">

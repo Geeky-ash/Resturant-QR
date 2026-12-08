@@ -1,0 +1,304 @@
+/* ---------- order tracker: the order's own label, stamped at each stage ---------- */
+
+.status {
+  max-width: 520px;
+  padding: max(28px, env(safe-area-inset-top)) 16px 48px;
+  display: grid;
+  gap: 18px;
+}
+
+.o-label {
+  position: relative;
+  display: grid;
+  gap: 22px;
+  padding: 38px 24px 26px;
+  border-radius: var(--arch);
+  box-shadow: var(--lift);
+  overflow: hidden;
+  animation: label-apply 0.9s var(--ease) both;
+}
+
+.o-label::before {
+  content: '';
+  position: absolute;
+  inset: 8px;
+  border: 1px solid var(--gilt);
+  outline: 1px solid var(--gilt);
+  outline-offset: -4px;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.o-head {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  text-align: center;
+}
+
+.o-ribbon {
+  padding: 6px 24px;
+  background: var(--ox);
+  color: var(--on-ox);
+  font-size: 0.64rem;
+  clip-path: polygon(0 0, 100% 0, 94% 50%, 100% 100%, 0 100%, 6% 50%);
+}
+
+.o-no {
+  font-family: var(--serif);
+  font-size: 4.4rem;
+  line-height: 0.95;
+  color: var(--ox);
+  font-variant-numeric: lining-nums;
+}
+
+.o-meta {
+  color: var(--ink-2);
+}
+
+.o-steps {
+  display: grid;
+  padding: 0 4px;
+}
+
+.o-steps li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 34px 1fr auto;
+  gap: 14px;
+  align-items: start;
+  padding-bottom: 20px;
+}
+
+.o-steps li:last-child {
+  padding-bottom: 0;
+}
+
+/* the thread between stamps */
+.o-steps li::before {
+  content: '';
+  position: absolute;
+  left: 16.5px;
+  top: 34px;
+  bottom: 0;
+  width: 1px;
+  background: var(--line);
+}
+
+.o-steps li.done::before {
+  background: var(--gilt);
+}
+
+.o-steps li:last-child::before {
+  display: none;
+}
+
+.o-stamp {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px dashed var(--paper-3);
+  color: var(--ink);
+}
+
+.o-steps .done .o-stamp,
+.o-steps .current .o-stamp {
+  border: 0;
+  background: radial-gradient(circle at 38% 30%, #f0d79a, #cfa758 55%, #a77e32);
+  box-shadow:
+    inset 0 0 0 2px rgb(255 240 200 / 0.45),
+    inset 0 0 0 3.5px #a77e32,
+    0 3px 6px -2px rgb(70 45 10 / 0.6);
+}
+
+.o-steps .current .o-stamp {
+  background: radial-gradient(circle at 38% 30%, #a43a30, var(--ox) 55%, #5c1712);
+  color: var(--on-ox);
+  box-shadow:
+    inset 0 0 0 2px rgb(255 220 200 / 0.3),
+    0 0 0 5px rgb(130 38 31 / 0.14);
+}
+
+.o-steps .just .o-stamp {
+  animation: press 0.7s var(--ease) both;
+}
+
+.o-steps strong {
+  display: block;
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: 1.22rem;
+  line-height: 1.6;
+}
+
+.o-steps .todo strong {
+  color: var(--ink-3);
+}
+
+.o-steps p {
+  color: var(--ink-2);
+  font-size: 0.92rem;
+}
+
+.o-steps time {
+  padding-top: 6px;
+  font-size: 0.85rem;
+  color: var(--ink-3);
+}
+
+.o-rule {
+  width: 160px;
+  justify-self: center;
+}
+
+.o-lines {
+  display: grid;
+  gap: 10px;
+}
+
+.o-lines li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.o-qty {
+  font-weight: 600;
+  color: var(--gilt-ink);
+}
+
+.o-name {
+  font-family: var(--serif);
+  font-size: 1.1rem;
+}
+
+.o-name .diet {
+  vertical-align: 1px;
+}
+
+.o-price {
+  font-weight: 520;
+}
+
+.o-note {
+  font-family: var(--serif);
+  font-style: italic;
+  color: var(--ink-2);
+}
+
+.o-cancelled {
+  display: grid;
+  gap: 6px;
+  text-align: center;
+}
+
+.o-cancelled h2 {
+  font-family: var(--serif);
+  font-size: 1.5rem;
+}
+
+.o-label.void > :not(.o-void, .o-cancelled) {
+  opacity: 0.55;
+}
+
+/* nothing disappears, it cancels: the VOID overprint */
+.o-void {
+  position: absolute;
+  /* struck across the order number, leaving the explanation readable */
+  top: 128px;
+  left: 50%;
+  translate: -50% -50%;
+  rotate: -18deg;
+  padding: 6px 22px;
+  border: 3px double var(--ox);
+  border-radius: 8px;
+  color: var(--ox);
+  font-family: var(--sans);
+  font-size: 2.8rem;
+  font-weight: 700;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  opacity: 0.85;
+  animation: press 0.7s 0.4s var(--ease) both;
+}
+
+.status > .btn-ghost {
+  border-color: var(--gilt);
+}
+
+/* ---------- photo credits and the back button ---------- */
+
+.back {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 18px 0 16px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--fg);
+  font-weight: 520;
+  transition: border-color 0.2s;
+}
+
+.back::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-left: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  rotate: 45deg;
+}
+
+.back:hover {
+  border-color: var(--gilt);
+}
+
+.credits {
+  display: grid;
+  gap: 16px;
+  padding: max(20px, env(safe-area-inset-top)) 20px 64px;
+}
+
+.credits h1 {
+  font-family: var(--display);
+  font-size: clamp(2.6rem, 11vw, 3.4rem);
+  color: var(--gilt-hi);
+  line-height: 1.05;
+}
+
+.credits ul {
+  margin-top: 6px;
+  border-top: 3px double var(--line);
+}
+
+.credits li {
+  display: grid;
+  gap: 2px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.credits li strong {
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: 1.12rem;
+}
+
+.credits li span {
+  color: var(--fg-2);
+  font-size: 0.9rem;
+}
+
+.credits a {
+  color: var(--gilt-hi);
+}
+
+.notice h1 {
+  color: var(--gilt-hi);
+}

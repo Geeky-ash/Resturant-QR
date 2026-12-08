@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, type ReactNode, type SVGProps } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode, type SVGProps } from 'react';
 import { api, staff } from '@/lib/client';
 import { thumbSrc } from '@/lib/photo';
 import type { Photo } from '@/lib/types';
@@ -21,6 +21,7 @@ const ICONS = {
   camera: 'M4 8h3l2-3h6l2 3h3v11H4zM12 17a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z',
   pin: 'M12 21s7-6.2 7-11.5a7 7 0 1 0-14 0C5 14.8 12 21 12 21zM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z',
   undo: 'M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3',
+  check: 'M5 12.5l4.5 4.5L19 7.5',
 } as const;
 
 export type IconName = keyof typeof ICONS;
@@ -43,6 +44,41 @@ export function Icon({ name, size = 20, ...rest }: { name: IconName; size?: numb
     >
       <path d={ICONS[name]} />
     </svg>
+  );
+}
+
+// A wax-seal edge: 36 scallops around a 100-unit circle.
+const SEAL_EDGE = (() => {
+  const n = 36;
+  let d = '';
+  for (let i = 0; i < n * 2; i++) {
+    const a = (i / (n * 2)) * Math.PI * 2 - Math.PI / 2;
+    const r = i % 2 ? 46.2 : 50;
+    d += `${i ? 'L' : 'M'}${(50 + r * Math.cos(a)).toFixed(2)} ${(50 + r * Math.sin(a)).toFixed(2)}`;
+  }
+  return `${d}Z`;
+})();
+
+/** Gilt (or oxblood) seal medallion; the text inside is real text. */
+export function Seal({ children, className = '', tone = 'gilt' }: { children: ReactNode; className?: string; tone?: 'gilt' | 'ox' }) {
+  const id = useId().replace(/:/g, '');
+  return (
+    <span className={`seal ${tone} ${className}`}>
+      <svg viewBox="0 0 100 100" aria-hidden="true" focusable="false">
+        <defs>
+          <radialGradient id={`sheen${id}`} cx="38%" cy="30%" r="75%">
+            <stop offset="0" stopColor={tone === 'ox' ? '#a43a30' : '#f0d79a'} />
+            <stop offset="0.55" stopColor={tone === 'ox' ? '#82261f' : '#cfa758'} />
+            <stop offset="1" stopColor={tone === 'ox' ? '#5c1712' : '#a77e32'} />
+          </radialGradient>
+        </defs>
+        <path className="seal-edge" d={SEAL_EDGE} />
+        <circle cx="50" cy="50" r="41" fill={`url(#sheen${id})`} />
+        <circle className="seal-ring" cx="50" cy="50" r="41" />
+        <circle className="seal-ring" cx="50" cy="50" r="37.5" />
+      </svg>
+      <span className="seal-text">{children}</span>
+    </span>
   );
 }
 
@@ -190,7 +226,7 @@ export function StaffGate({ children, title }: { children: ReactNode; title: str
 
   return (
     <main className="gate">
-      <form onSubmit={submit} className="gate-card">
+      <form onSubmit={submit} className="gate-card paper">
         <h1>{title}</h1>
         <p className="muted">Staff only. Enter the PIN to continue.</p>
         <label className="field">

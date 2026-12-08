@@ -1,10 +1,10 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api, clockTime, connect, money, pad } from '@/lib/client';
 import type { Order } from '@/lib/types';
-import { DietMark } from '@/components/ui';
+import { DietMark, Icon } from '@/components/ui';
 
 const STEPS = [
   { key: 'new', title: 'Sent to the kitchen', hint: 'The kitchen has your ticket.' },
@@ -16,6 +16,9 @@ const STEPS = [
 export default function OrderStatus({ token, initial }: { token: string; initial: Order }) {
   const [order, setOrder] = useState(initial);
   const [live, setLive] = useState(false);
+  // The stage that just changed while the page was open gets its stamp pressed.
+  const [stamped, setStamped] = useState<string | null>(null);
+  const lastStatus = useRef(initial.status);
 
   useEffect(() => {
     const socket = connect();
@@ -32,36 +35,44 @@ export default function OrderStatus({ token, initial }: { token: string; initial
     };
   }, [initial.id, token]);
 
+  useEffect(() => {
+    if (order.status !== lastStatus.current) {
+      lastStatus.current = order.status;
+      setStamped(order.status);
+    }
+  }, [order.status]);
+
   const cancelled = order.status === 'cancelled';
   const reached = STEPS.findIndex((s) => s.key === order.status);
   const at = (key: string) => order.history.find((h) => h.status === key)?.at;
 
   return (
     <main className="guest status">
-      <div className="ticket">
-        <div className="ticket-top">
-          <h1 className="ticket-no">
-            <span>Order</span> {pad(order.number)}
-          </h1>
-          <p className="ticket-meta">
+      <article className={`o-label paper ${cancelled ? 'void' : ''}`}>
+        <header className="o-head">
+          <p className="o-ribbon caps">Order</p>
+          <h1 className="o-no">{pad(order.number)}</h1>
+          <p className="o-meta">
             {order.tableName} · placed {clockTime(order.createdAt)}
           </p>
           <p className={`live ${live ? 'on' : ''}`}>{live ? 'Updates live' : 'Reconnecting…'}</p>
-        </div>
+        </header>
 
         {cancelled ? (
-          <div className="cancelled">
+          <div className="o-cancelled">
             <h2>This order was cancelled</h2>
             <p>Please speak to a member of staff if you weren’t expecting this.</p>
           </div>
         ) : (
-          <ol className="steps">
+          <ol className="o-steps">
             {STEPS.map((s, i) => {
               const state = i < reached ? 'done' : i === reached ? 'current' : 'todo';
               const time = at(s.key);
               return (
-                <li key={s.key} className={state} aria-current={state === 'current' ? 'step' : undefined}>
-                  <span className="dot" aria-hidden />
+                <li key={s.key} className={`${state} ${stamped === s.key ? 'just' : ''}`} aria-current={state === 'current' ? 'step' : undefined}>
+                  <span className="o-stamp" aria-hidden>
+                    {state !== 'todo' && <Icon name="check" size={16} strokeWidth={2.4} />}
+                  </span>
                   <div>
                     <strong>{s.title}</strong>
                     {state === 'current' && <p>{s.hint}</p>}
@@ -73,26 +84,33 @@ export default function OrderStatus({ token, initial }: { token: string; initial
           </ol>
         )}
 
-        <div className="perforation" aria-hidden />
+        <div className="rule o-rule" aria-hidden />
 
-        <ul className="ticket-lines">
+        <ul className="o-lines">
           {order.lines.map((l) => (
             <li key={l.itemId}>
-              <span className="qty">{l.qty}×</span>
-              <span>
+              <span className="o-qty">{l.qty}×</span>
+              <span className="o-name">
                 <DietMark veg={l.veg} />
                 {l.name}
               </span>
-              <span>{money(l.price * l.qty, order.currency)}</span>
+              <span className="o-price">{money(l.price * l.qty, order.currency)}</span>
             </li>
           ))}
         </ul>
-        {order.note && <p className="ticket-note">“{order.note}”</p>}
+        {order.note && <p className="o-note">“{order.note}”</p>}
         <div className="sheet-total">
           <span>Total</span>
           <span>{money(order.total, order.currency)}</span>
         </div>
-      </div>
+        <p className="muted small center">You pay at the table when you’re done.</p>
+
+        {cancelled && (
+          <span className="o-void" aria-hidden>
+            Void
+          </span>
+        )}
+      </article>
 
       <Link className="btn-ghost block" href={`/t/${token}`}>
         Order something else

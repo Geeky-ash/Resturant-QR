@@ -131,7 +131,9 @@ function Board() {
         <ul className="k-calls" aria-live="polite">
           {calls.map((c) => (
             <li key={c.id}>
-              <b>{c.tableName}</b> {CALL_LABEL[c.reason]} <span>{clockTime(c.at)}</span>
+              <p>
+                <b>{c.tableName}</b> {CALL_LABEL[c.reason]} <time>{clockTime(c.at)}</time>
+              </p>
               <button onClick={() => setCalls((l) => l.filter((x) => x.id !== c.id))}>Done</button>
             </li>
           ))}
@@ -151,7 +153,7 @@ function Board() {
                 const mins = minutesSince(o.createdAt, now);
                 const age = mins >= 20 ? 'late' : mins >= 10 ? 'warm' : '';
                 return (
-                  <article key={o.id} className={`k-ticket ${fresh.has(o.id) ? 'fresh' : ''}`}>
+                  <article key={o.id} className={`k-ticket paper ${fresh.has(o.id) ? 'fresh' : ''}`}>
                     <header>
                       <span className="k-table">{o.tableName}</span>
                       <span className="k-no">#{pad(o.number)}</span>

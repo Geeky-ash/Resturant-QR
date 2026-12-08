@@ -1,0 +1,353 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-07T20:29:07+00:00",
+  "title": "Design System: Vinanti Restaurant & Bar",
+  "extensions": {
+    "colorMeta": {
+      "glass": {
+        "role": "neutral",
+        "displayName": "Bottle Glass",
+        "canonical": "#123229",
+        "tonalRamp": [
+          "#162722",
+          "#285146",
+          "#377f6b",
+          "#42b192",
+          "#6cc3ab",
+          "#9bd0c1",
+          "#c7e1da",
+          "#eff5f4"
+        ]
+      },
+      "paper": {
+        "role": "neutral",
+        "displayName": "Label Paper",
+        "canonical": "#f4ead3",
+        "tonalRamp": [
+          "#292314",
+          "#574723",
+          "#896d2d",
+          "#c09532",
+          "#cfad60",
+          "#d7c394",
+          "#e4dac4",
+          "#f6f4ee"
+        ]
+      },
+      "paper-hi": {
+        "role": "neutral",
+        "displayName": "Paper Light",
+        "canonical": "#fbf4e3",
+        "tonalRamp": [
+          "#2c2411",
+          "#5d4a1c",
+          "#957322",
+          "#d29e21",
+          "#ddb552",
+          "#e0c78c",
+          "#e9ddc0",
+          "#f7f4ed"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "#1c1712",
+        "tonalRamp": [
+          "#221f1b",
+          "#463d33",
+          "#6c5b4a",
+          "#937960",
+          "#ac9883",
+          "#c2b6aa",
+          "#dad4ce",
+          "#f4f2f1"
+        ]
+      },
+      "oxblood": {
+        "role": "primary",
+        "displayName": "Oxblood",
+        "canonical": "#82261f",
+        "tonalRamp": [
+          "#2a1514",
+          "#572622",
+          "#8a332c",
+          "#c23b31",
+          "#d1675f",
+          "#d89893",
+          "#e5c6c3",
+          "#f6efee"
+        ]
+      },
+      "gilt": {
+        "role": "secondary",
+        "displayName": "Gilt",
+        "canonical": "#c9a050",
+        "tonalRamp": [
+          "#282215",
+          "#544426",
+          "#846833",
+          "#b88d3b",
+          "#c9a767",
+          "#d3bf98",
+          "#e2d9c6",
+          "#f6f3ef"
+        ]
+      },
+      "gilt-hi": {
+        "role": "secondary",
+        "displayName": "Gilt Light",
+        "canonical": "#e2c27a",
+        "tonalRamp": [
+          "#2a2313",
+          "#594821",
+          "#8c6e2a",
+          "#c5962e",
+          "#d3ae5c",
+          "#dac492",
+          "#e6dbc2",
+          "#f6f4ee"
+        ]
+      },
+      "gilt-ink": {
+        "role": "secondary",
+        "displayName": "Gilt Ink",
+        "canonical": "#7a561a",
+        "tonalRamp": [
+          "#2a2113",
+          "#594421",
+          "#8d6829",
+          "#c68c2d",
+          "#d4a75b",
+          "#dabf91",
+          "#e6d8c2",
+          "#f6f3ee"
+        ]
+      },
+      "veg": {
+        "role": "tertiary",
+        "displayName": "Veg Mark",
+        "canonical": "#2c7a36",
+        "tonalRamp": [
+          "#162718",
+          "#28512e",
+          "#377f40",
+          "#42b150",
+          "#6cc377",
+          "#9bd0a2",
+          "#c7e1ca",
+          "#eff5f0"
+        ]
+      },
+      "nonveg": {
+        "role": "tertiary",
+        "displayName": "Non-veg Mark",
+        "canonical": "#b23a1e",
+        "tonalRamp": [
+          "#2b1712",
+          "#5c2a1e",
+          "#923924",
+          "#cd4525",
+          "#da6f56",
+          "#de9d8e",
+          "#e7c8c1",
+          "#f7efee"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Swash Display",
+        "purpose": "The restaurant name on the hero label only."
+      },
+      "title": {
+        "displayName": "Swash Title",
+        "purpose": "Section names, page titles, mastheads, the seal-press title."
+      },
+      "dish": {
+        "displayName": "Dish Serif",
+        "purpose": "Dish names, ticket table names, order numbers."
+      },
+      "body": {
+        "displayName": "Working Sans",
+        "purpose": "Everything operated: buttons, prices, descriptions, forms."
+      },
+      "label-caps": {
+        "displayName": "Printed Caps",
+        "purpose": "Tracked capitals inside a ribbon or seal, or below a title. Never above a heading."
+      }
+    },
+    "shadows": [
+      {
+        "name": "lift",
+        "value": "0 2px 4px rgb(5 16 12 / 0.28), 0 22px 44px -24px rgb(3 10 8 / 0.85)",
+        "purpose": "A paper label resting on glass."
+      },
+      {
+        "name": "seal",
+        "value": "drop-shadow(0 6px 10px rgb(4 14 10 / 0.45))",
+        "purpose": "Raised wax seal."
+      },
+      {
+        "name": "sheet",
+        "value": "0 -18px 50px -10px rgb(2 10 8 / 0.6)",
+        "purpose": "A sheet rising from the bottom edge."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease",
+        "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Every entrance and state change; exponential ease-out."
+      },
+      {
+        "name": "label-apply",
+        "value": "0.7-1s, from translateY(28px) rotate(-1.6deg) and transparent",
+        "purpose": "A label pressed onto the glass on arrival."
+      },
+      {
+        "name": "seal-stamp",
+        "value": "0.7s after 0.45s, from scale(1.5) rotate(-24deg)",
+        "purpose": "The table seal stamping onto the hero label."
+      },
+      {
+        "name": "press",
+        "value": "0.75s keyframes: scale 2.4 to 0.92 to 1",
+        "purpose": "Order seal and tracker stamps; weight comes from keyframes, not an overshooting curve."
+      },
+      {
+        "name": "hero-recede",
+        "value": "--hero-p 0..1 from scroll: translate -42px, scale -7%, fade 60%",
+        "purpose": "The hero label recedes into the sticky neck strip."
+      },
+      {
+        "name": "settle",
+        "value": "translateY(40px) rotate(-1.4deg) to rest on intersection",
+        "purpose": "Menu sections settle as they arrive; their gilt rule draws in."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "guest-wide",
+        "value": "700px"
+      },
+      {
+        "name": "kitchen-columns",
+        "value": "900px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Oxblood pill for commit actions.",
+      "html": "<button class=\"ds-btn-primary\">Place order · ₹800</button>",
+      "css": ".ds-btn-primary{display:inline-flex;align-items:center;justify-content:center;min-height:54px;padding:0 24px;border:0;border-radius:999px;background:#82261f;color:#fbf1dc;font:560 1.02rem 'Jost Variable','Jost',system-ui,sans-serif;box-shadow:inset 0 0 0 1px rgb(255 230 190/.14),0 1px 2px rgb(40 8 6/.35);transition:background .2s,transform .15s cubic-bezier(.16,1,.3,1);cursor:pointer}.ds-btn-primary:hover{background:#661b16}.ds-btn-primary:active{transform:scale(.96)}.ds-btn-primary:focus-visible{outline:2px solid #82261f;outline-offset:3px}"
+    },
+    {
+      "name": "Ghost Button",
+      "kind": "button",
+      "refersTo": "button-ghost",
+      "description": "Gilt-hairline pill for secondary moves on glass.",
+      "html": "<div class=\"ds-glass\"><button class=\"ds-btn-ghost\">Order something else</button></div>",
+      "css": ".ds-glass{background:#123229;padding:20px}.ds-btn-ghost{min-height:44px;padding:0 20px;border-radius:999px;border:1px solid rgb(201 160 80/.32);background:transparent;color:#f1e7d0;font:560 1rem 'Jost Variable','Jost',system-ui,sans-serif;transition:border-color .2s;cursor:pointer}.ds-btn-ghost:hover{border-color:#c9a050}.ds-btn-ghost:focus-visible{outline:2px solid #e2c27a;outline-offset:3px}"
+    },
+    {
+      "name": "Add Pill",
+      "kind": "button",
+      "refersTo": "add-pill",
+      "description": "Adds a dish; overlaps the foot of its arched photo window.",
+      "html": "<button class=\"ds-add\">Add <svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\"><path d=\"M12 5v14M5 12h14\"/></svg></button>",
+      "css": ".ds-add{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 18px;border:0;border-radius:999px;background:#82261f;color:#fbf1dc;font:600 .95rem 'Jost Variable','Jost',system-ui,sans-serif;box-shadow:0 6px 14px -8px rgb(60 10 6/.7);cursor:pointer;transition:transform .15s cubic-bezier(.16,1,.3,1)}.ds-add:hover{background:#661b16}.ds-add:active{transform:scale(.96)}.ds-add:focus-visible{outline:2px solid #82261f;outline-offset:3px}"
+    },
+    {
+      "name": "Field",
+      "kind": "input",
+      "refersTo": "field",
+      "description": "Paper field with a gilt focus glow.",
+      "html": "<label class=\"ds-field\"><span>Note for the kitchen</span><input placeholder=\"Less spicy, no onion…\"></label>",
+      "css": ".ds-field{display:grid;gap:6px;font:560 .9rem 'Jost Variable','Jost',system-ui,sans-serif;color:#4a3e30;background:#f4ead3;padding:16px}.ds-field input{border:1px solid #d6c39d;background:#fbf4e3;color:#1c1712;border-radius:8px;padding:11px 12px;font:400 16px 'Jost Variable','Jost',system-ui,sans-serif;caret-color:#82261f}.ds-field input:focus{outline:none;border-color:#7a561a;box-shadow:0 0 0 3px rgb(201 160 80/.28)}"
+    },
+    {
+      "name": "Section Tabs",
+      "kind": "nav",
+      "description": "Neck-strip section tabs with a gilt underline that scales in.",
+      "html": "<nav class=\"ds-tabs\"><button class=\"on\">Starters</button><button>Soups &amp; salads</button><button>Snacks</button></nav>",
+      "css": ".ds-tabs{display:flex;gap:4px;background:#123229;padding:8px 12px}.ds-tabs button{position:relative;padding:10px 12px;border:0;background:none;color:#c6cdb9;font:500 .98rem 'Jost Variable','Jost',system-ui,sans-serif;cursor:pointer}.ds-tabs button::after{content:'';position:absolute;left:12px;right:12px;bottom:4px;height:2px;background:#c9a050;transform:scaleX(0);transition:transform .45s cubic-bezier(.16,1,.3,1)}.ds-tabs button.on,.ds-tabs button:hover{color:#f1e7d0}.ds-tabs button.on::after{transform:scaleX(1)}.ds-tabs button:focus-visible{outline:2px solid #e2c27a}"
+    },
+    {
+      "name": "Service Tag",
+      "kind": "chip",
+      "description": "Glass pill with a line icon: Call staff, Ask for the bill.",
+      "html": "<div class=\"ds-glass2\"><button class=\"ds-tag\"><svg width=\"17\" height=\"17\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15L6 16zM10 20.5a2 2 0 0 0 4 0\"/></svg>Call staff</button></div>",
+      "css": ".ds-glass2{background:#123229;padding:20px}.ds-tag{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 18px 0 14px;border-radius:999px;border:1px solid rgb(201 160 80/.32);background:transparent;color:#f1e7d0;font:560 .95rem 'Jost Variable','Jost',system-ui,sans-serif;cursor:pointer;transition:border-color .2s}.ds-tag svg{color:#e2c27a}.ds-tag:hover{border-color:#c9a050}.ds-tag:focus-visible{outline:2px solid #e2c27a;outline-offset:3px}"
+    },
+    {
+      "name": "Section Label",
+      "kind": "card",
+      "refersTo": "section-label",
+      "description": "Shouldered paper label holding one menu section.",
+      "html": "<div class=\"ds-glass3\"><section class=\"ds-label\"><h2>Starters</h2><p>22 dishes</p><div class=\"ds-rule\"></div></section></div>",
+      "css": ".ds-glass3{background:#123229;padding:24px}.ds-label{position:relative;padding:30px 24px 26px;border-radius:40px 40px 14px 14px;background:radial-gradient(120% 80% at 50% 0%,#fbf4e3,transparent 70%),#f4ead3;color:#1c1712;text-align:center;box-shadow:0 2px 4px rgb(5 16 12/.28),0 22px 44px -24px rgb(3 10 8/.85)}.ds-label::before{content:'';position:absolute;inset:7px;border:1px solid #c9a050;border-radius:inherit;pointer-events:none}.ds-label h2{margin:0;font:400 2.2rem 'Elsie Swash Caps','Elsie',Georgia,serif;color:#82261f}.ds-label p{margin:4px 0 10px;font:560 .72rem 'Jost Variable','Jost',sans-serif;letter-spacing:.22em;text-transform:uppercase;color:#7a561a}.ds-rule{width:150px;height:7px;margin:0 auto;border-block:1px solid #c9a050}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Back-Bar Label",
+    "overview": "Every screen is a bottle on a lit back-bar. The ground is dark bottle-green glass, lit from above. On it sit cream paper labels with an arched die-cut top, framed by an engraved double gilt rule. Gilt wax seals mark state (the table, the order count, a stage reached). Oxblood is the ink of commitment: it appears only where pressing it does something (Add, Place order, Start cooking).\n\nIt refuses the delivery-app pattern of white cards, coloured chips and floating action buttons. A guest scanning the QR at the table should feel they are reading the restaurant’s own printed label, in daylight or under bar lighting. Staff surfaces live in the same house, working hours: the kitchen board is glass with paper tickets you can read across the pass, and admin is the paper ledger itself.\n\nMotion is physical and unhurried. Labels are pressed onto the glass on arrival. Seals stamp in. The hero label recedes into a sticky \"neck\" strip as you scroll, and menu sections settle as they arrive while their gilt rule draws in. Everything eases out exponentially and nothing bounces.",
+    "keyCharacteristics": [
+      "Bottle-green glass ground, cream paper labels, gilt engraving, oxblood for commit actions.",
+      "Arched die-cut labels, shouldered section labels, arched photo windows, scalloped wax seals.",
+      "Elsie Swash Caps for the name and page titles, Elsie for dish names, Jost for everything you operate.",
+      "Scroll-linked hero, settling sections, a seal press on order placement, stamps on the order tracker."
+    ],
+    "rules": [
+      {
+        "name": "The One Ink Rule",
+        "body": "Oxblood means \"this does something\". Never use it for decoration, section headers or status that cannot be pressed (the label name and the VOID stamp are the two printed exceptions).",
+        "section": "colors"
+      },
+      {
+        "name": "The Surface Swap Rule",
+        "body": "A `.paper` surface re-points the working colours (text, lines, focus, alerts) to their ink versions. Build new labels on that class rather than hand-picking ink colours.",
+        "section": "colors"
+      },
+      {
+        "name": "The Ribbon Rule",
+        "body": "Tracked capitals live inside a printed object (the oxblood ribbon, a seal) or under the thing they describe. A small caps line floating above a heading is a kicker, and kickers are not part of this system.",
+        "section": "typography"
+      },
+      {
+        "name": "The Phone-First Rule",
+        "body": "Every guest screen is designed at 390×844 first; the hero label and both service tags fit the first viewport, and the first dish arrives within one scroll.",
+        "section": "layout"
+      },
+      {
+        "name": "The Label Lift Rule",
+        "body": "Only labels, seals and sheets cast shadows. Buttons, tags and rows stay flat on their surface.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Arch Math Rule",
+        "body": "Arched windows are written as half-width radii (for example 52px on a 104px window), never as `999px … / …` shorthand. That shorthand gets scaled down by the browser and comes out nearly square.",
+        "section": "shapes"
+      }
+    ],
+    "dos": [
+      "Do build every new surface out of glass, paper labels, gilt rules and seals; reach for the arch, shoulder and arched window before any plain rectangle.",
+      "Do keep oxblood for things that can be pressed.",
+      "Do show the veg or non-veg mark on every dish, wherever it appears.",
+      "Do ease motion out exponentially (cubic-bezier(0.16, 1, 0.3, 1)), 450–900ms. Turn scroll-linked motion off under reduced motion so every section shows settled.",
+      "Do keep content visible without JavaScript: entrance states only apply under the `motion` class."
+    ],
+    "donts": [
+      "Don’t put a small caps kicker above a heading; tracked caps belong in a ribbon, a seal, or below the title.",
+      "Don’t add paper grain or noise textures; paper is a soft printed highlight, not a texture.",
+      "Don’t use unicode glyphs as icons; use the line-icon set in `components/ui.tsx`.",
+      "Don’t use bounce or elastic easing; seals press with keyframed weight, not an overshooting curve.",
+      "Don’t ship the Runiga font or any font without an open licence.",
+      "Don’t use gradient text or coloured side stripes on cards."
+    ]
+  }
+}

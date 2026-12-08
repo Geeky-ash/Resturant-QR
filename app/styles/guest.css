@@ -1,0 +1,1099 @@
+/* ---------- guest menu: labels on bottle glass ---------- */
+
+.guest {
+  max-width: 620px;
+  margin: 0 auto;
+  padding-bottom: 120px;
+}
+
+.c-center {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+}
+
+/* ---- the hero: Vinanti's label, with the table's seal on its shoulder ---- */
+
+.g-hero {
+  padding: max(18px, env(safe-area-inset-top)) 16px 0;
+  /* the seal stamps in from larger than life; never let it widen the page */
+  overflow-x: clip;
+}
+
+.g-stage {
+  position: relative;
+  transform-origin: 50% 0;
+}
+
+.motion .g-stage {
+  translate: 0 calc(var(--hero-p, 0) * -42px);
+  scale: calc(1 - var(--hero-p, 0) * 0.07);
+  opacity: calc(1 - var(--hero-p, 0) * 0.6);
+}
+
+.g-label {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 34px 26px 26px;
+  border-radius: var(--arch);
+  text-align: center;
+  box-shadow: var(--lift);
+}
+
+/* Engraved frame: an oxblood hairline inside a double gilt rule, following the die-cut. */
+.g-label::before,
+.g-label::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  border-radius: inherit;
+}
+
+.g-label::before {
+  inset: 8px;
+  border: 1px solid var(--gilt);
+  outline: 1px solid var(--gilt);
+  outline-offset: -4px;
+}
+
+.g-label::after {
+  inset: 15px;
+  border: 0.5px solid rgb(130 38 31 / 0.55);
+}
+
+.g-ribbon {
+  position: relative;
+  padding: 7px 26px;
+  margin-top: 4px;
+  background: var(--ox);
+  color: var(--on-ox);
+  font-size: 0.66rem;
+  clip-path: polygon(0 0, 100% 0, 95% 50%, 100% 100%, 0 100%, 5% 50%);
+  z-index: 1;
+}
+
+.g-name {
+  position: relative;
+  z-index: 1;
+  font-family: var(--display);
+  font-size: clamp(4.1rem, 19vw, 5.6rem);
+  line-height: 0.92;
+  letter-spacing: -0.01em;
+  color: var(--ox);
+  margin-top: 6px;
+}
+
+.g-cuisine {
+  position: relative;
+  z-index: 1;
+  font-family: var(--serif);
+  font-size: 1.15rem;
+  color: var(--ink-2);
+}
+
+.g-label-rule {
+  width: min(220px, 70%);
+  margin: 6px 0 4px;
+}
+
+.g-vignette {
+  position: relative;
+  z-index: 1;
+  width: min(250px, 74%);
+  aspect-ratio: 5 / 3.4;
+  margin: 4px 0 2px;
+  border-radius: 50%;
+  padding: 5px;
+  /* an engraved ring of fine ticks around the oval */
+  background:
+    repeating-conic-gradient(from 0deg, var(--gilt) 0 0.6deg, transparent 0.6deg 4deg) border-box;
+  -webkit-mask:
+    radial-gradient(closest-side, #000 100%, transparent 100%);
+  mask: radial-gradient(closest-side, #000 99%, transparent 100%);
+}
+
+.g-vignette .dish-photo {
+  border-radius: 50%;
+  box-shadow: 0 0 0 1.5px var(--gilt), 0 0 0 4px var(--paper);
+}
+
+.motion .g-vignette .dish-photo {
+  scale: calc(1.06 - var(--hero-p, 0) * 0.06);
+}
+
+.g-address {
+  position: relative;
+  z-index: 1;
+  max-width: 30ch;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  color: var(--ink-3);
+}
+
+.g-seal {
+  position: absolute;
+  /* pressed over the lower right of the vignette, clear of the name */
+  bottom: 74px;
+  left: calc(50% + min(125px, (100% - 52px) * 0.37) - 30px);
+  width: 86px;
+  rotate: -9deg;
+  filter: drop-shadow(0 6px 10px rgb(4 14 10 / 0.45));
+  z-index: 2;
+}
+
+.motion .g-seal {
+  rotate: calc(-9deg + var(--hero-p, 0) * 30deg);
+}
+
+.g-seal .caps {
+  font-size: 0.56rem;
+  letter-spacing: 0.2em;
+  color: var(--ink-2);
+}
+
+.g-seal b {
+  font-family: var(--serif);
+  font-weight: 900;
+  font-size: 2.1rem;
+  line-height: 0.95;
+  color: var(--ink);
+}
+
+.g-seal b.long {
+  font-size: 1rem;
+  font-weight: 400;
+  max-width: 64px;
+}
+
+/* the label is pressed onto the glass on arrival, then the seal stamps */
+.motion .g-label {
+  animation: label-apply 1s var(--ease) both;
+}
+
+.motion .g-seal {
+  animation: seal-stamp 0.7s 0.45s var(--ease) both;
+}
+
+@keyframes label-apply {
+  from {
+    opacity: 0;
+    transform: translateY(28px) rotate(-1.6deg);
+  }
+}
+
+@keyframes seal-stamp {
+  from {
+    opacity: 0;
+    transform: scale(1.5) rotate(-24deg);
+  }
+  60% {
+    opacity: 1;
+  }
+}
+
+/* ---- service tags under the label ---- */
+
+.g-service {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  padding: 18px 0 4px;
+}
+
+.g-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 0 16px 0 13px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgb(10 31 25 / 0.35);
+  color: var(--fg);
+  font-size: 0.9rem;
+  font-weight: 500;
+  text-decoration: none;
+  transition:
+    border-color 0.2s,
+    background 0.2s;
+}
+
+.g-tag:hover {
+  border-color: var(--gilt);
+}
+
+.g-tag .icon {
+  color: var(--gilt-hi);
+}
+
+.g-tag.track {
+  border-color: var(--gilt);
+  color: var(--gilt-hi);
+}
+
+.pulse {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--gilt-hi);
+  animation: pulse 1.8s var(--ease-soft) infinite;
+}
+
+@keyframes pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgb(226 194 122 / 0.6);
+  }
+  100% {
+    box-shadow: 0 0 0 10px rgb(226 194 122 / 0);
+  }
+}
+
+/* ---- the bottle neck: sticky strip with the name, search, veg and sections ---- */
+
+.g-neck {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  margin-top: 10px;
+  padding: 6px 16px 0;
+  background: var(--glass);
+  border-bottom: 1px solid var(--line);
+  box-shadow: 0 14px 24px -18px rgb(2 10 8 / 0.9);
+}
+
+.g-neck::after {
+  content: '';
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: 3px;
+  height: 1px;
+  background: var(--line);
+}
+
+.g-neck-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 52px;
+}
+
+.g-neck-brand {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  white-space: nowrap;
+  opacity: clamp(0, (var(--hero-p, 1) - 0.55) * 2.6, 1);
+  translate: 0 calc((1 - clamp(0, (var(--hero-p, 1) - 0.55) * 2.6, 1)) * 10px);
+}
+
+.g-neck-name {
+  font-family: var(--display);
+  font-size: 1.65rem;
+  line-height: 1;
+  color: var(--gilt-hi);
+}
+
+.g-neck-table {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 0.72rem;
+  font-weight: 560;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--fg-2);
+}
+
+.g-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: none;
+  color: var(--fg);
+  transition: border-color 0.2s;
+}
+
+.g-icon:hover {
+  border-color: var(--gilt);
+}
+
+.g-veg {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  min-height: 44px;
+  padding: 0 14px 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: none;
+  color: var(--fg-2);
+  font-size: 0.88rem;
+  font-weight: 500;
+  white-space: nowrap;
+  transition:
+    background 0.2s,
+    color 0.2s,
+    border-color 0.2s;
+}
+
+.g-veg.on {
+  background: var(--paper);
+  border-color: var(--paper);
+  color: var(--ink);
+}
+
+.g-search {
+  position: relative;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.g-search > .icon {
+  position: absolute;
+  left: 13px;
+  color: var(--ink-3);
+  pointer-events: none;
+}
+
+.g-search input {
+  min-height: 44px;
+  padding: 0 44px 0 40px;
+  border-radius: 999px;
+  border-color: var(--gilt);
+  animation: search-open 0.4s var(--ease);
+}
+
+.g-search input::-webkit-search-cancel-button {
+  display: none;
+}
+
+@keyframes search-open {
+  from {
+    clip-path: inset(0 100% 0 0 round 999px);
+  }
+  to {
+    clip-path: inset(0 0 0 0 round 999px);
+  }
+}
+
+.g-search-close {
+  position: absolute;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--paper-2);
+  color: var(--ink);
+}
+
+.g-cats {
+  display: flex;
+  gap: 4px;
+  margin: 0 -16px;
+  padding: 0 12px 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  /* the row fades out at the edge so it reads as scrollable */
+  mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent);
+}
+
+.g-cats::-webkit-scrollbar {
+  display: none;
+}
+
+.g-cats button {
+  position: relative;
+  flex: none;
+  min-height: 42px;
+  padding: 0 12px;
+  border: 0;
+  background: none;
+  color: var(--fg-3);
+  font-size: 0.95rem;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: color 0.25s;
+}
+
+.g-cats button::after {
+  content: '';
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 6px;
+  height: 1.5px;
+  background: var(--gilt);
+  scale: 0 1;
+  transition: scale 0.45s var(--ease);
+}
+
+.g-cats button:hover {
+  color: var(--fg);
+}
+
+.g-cats button.active {
+  color: var(--fg);
+}
+
+.g-cats button.active::after {
+  scale: 1 1;
+}
+
+/* ---- the menu ---- */
+
+.g-menu {
+  display: grid;
+  gap: 22px;
+  padding: 26px 14px 0;
+}
+
+/* House favourites: bottles on the shelf, on the glass itself */
+.g-favs h2 {
+  font-family: var(--display);
+  font-size: 2rem;
+  color: var(--gilt-hi);
+  text-align: center;
+  margin-bottom: 14px;
+}
+
+.g-shelf {
+  display: flex;
+  gap: 14px;
+  margin: 0 -14px;
+  padding: 2px 14px 10px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+
+.g-shelf::-webkit-scrollbar {
+  display: none;
+}
+
+.g-shelf li {
+  flex: none;
+  scroll-snap-align: start;
+}
+
+.g-bottle {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  width: 138px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fg);
+  text-align: center;
+}
+
+.g-bottle-photo {
+  display: block;
+  width: 128px;
+  height: 160px;
+  padding: 4px;
+  border-radius: 64px 64px 18px 18px;
+  border: 1px solid var(--gilt);
+  transition: transform 0.5s var(--ease);
+}
+
+.g-bottle-photo .dish-photo {
+  border-radius: inherit;
+}
+
+.g-bottle:hover .g-bottle-photo {
+  transform: translateY(-4px);
+}
+
+.g-bottle-name {
+  font-family: var(--serif);
+  font-size: 1.05rem;
+  line-height: 1.2;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.g-bottle-name .diet {
+  vertical-align: 0;
+  margin-right: 6px;
+}
+
+.g-bottle-price {
+  font-size: 0.9rem;
+  font-weight: 520;
+  color: var(--gilt-hi);
+}
+
+/* A section is one label. */
+.g-section {
+  position: relative;
+  padding: 30px 18px 10px;
+  border-radius: var(--shoulder);
+  box-shadow: var(--lift);
+  transform-origin: 0 100%;
+}
+
+.g-section::before {
+  content: '';
+  position: absolute;
+  inset: 7px;
+  border: 1px solid var(--gilt);
+  border-radius: 34px 34px 9px 9px;
+  pointer-events: none;
+}
+
+.g-section-head {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  margin-bottom: 6px;
+  text-align: center;
+}
+
+.g-section-head h2 {
+  font-family: var(--display);
+  font-size: 2.15rem;
+  color: var(--ox);
+  line-height: 1;
+}
+
+.g-section-head .caps {
+  color: var(--gilt-ink);
+  font-size: 0.66rem;
+}
+
+.g-section-rule {
+  width: 150px;
+  margin-top: 10px;
+  transform-origin: 50% 50%;
+}
+
+/* labels settle onto the glass the first time they come into view */
+.motion .g-settle {
+  transition:
+    transform 0.9s var(--ease),
+    opacity 0.9s var(--ease);
+}
+
+.motion .g-settle:not(.is-in) {
+  transform: translateY(40px) rotate(-1.4deg);
+  opacity: 0.2;
+}
+
+.motion .g-section-rule {
+  transition: scale 1.1s 0.2s var(--ease);
+}
+
+.motion .g-settle:not(.is-in) .g-section-rule {
+  scale: 0 1;
+}
+
+.g-dishes {
+  display: grid;
+}
+
+.g-dish {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 104px;
+  gap: 14px;
+  padding: 18px 0 20px;
+  border-top: 1px solid var(--line);
+}
+
+.g-dish:first-child {
+  border-top: 0;
+}
+
+.g-dish-text {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fg);
+  text-align: left;
+}
+
+.g-dish-name {
+  font-family: var(--serif);
+  font-size: 1.28rem;
+  line-height: 1.2;
+}
+
+.g-dish-name .diet {
+  vertical-align: 2px;
+}
+
+.g-dish-price {
+  font-size: 0.98rem;
+  font-weight: 560;
+  color: var(--ink);
+}
+
+.g-dish-desc {
+  font-size: 0.9rem;
+  color: var(--ink-2);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.g-marks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.g-mark {
+  padding: 2px 9px;
+  border: 1px solid var(--gilt);
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 560;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--gilt-ink);
+}
+
+.g-mark.hot {
+  border-color: rgb(130 38 31 / 0.5);
+  color: var(--ox);
+}
+
+.g-dish-media {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+}
+
+.g-dish-photo {
+  display: block;
+  width: 104px;
+  height: 112px;
+  padding: 0;
+  border: 0;
+  border-radius: 52px 52px 14px 14px;
+  overflow: hidden;
+  background: var(--paper-2);
+  box-shadow:
+    0 0 0 1px var(--gilt),
+    0 8px 18px -12px rgb(40 26 10 / 0.6);
+}
+
+.g-dish-photo .dish-photo.empty {
+  font-size: 2.2rem;
+}
+
+.g-dish-media .add,
+.g-dish-media .stepper {
+  margin-top: -20px;
+  position: relative;
+}
+
+/* dishes in the order wear a folded gilt tab on the label's edge */
+.g-tab {
+  position: absolute;
+  left: -18px;
+  top: 20px;
+  min-width: 34px;
+  padding: 3px 8px 3px 10px;
+  border-radius: 0 6px 6px 0;
+  background: var(--gilt);
+  color: var(--ink);
+  font-size: 0.78rem;
+  font-weight: 640;
+  box-shadow: 0 3px 6px -3px rgb(60 40 10 / 0.7);
+  animation: tab-in 0.5s var(--ease);
+}
+
+.g-tab::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: -5px;
+  border-top: 5px solid #8f6a24;
+  border-left: 0 solid transparent;
+  border-right: 6px solid transparent;
+}
+
+@keyframes tab-in {
+  from {
+    translate: -14px 0;
+    opacity: 0;
+  }
+}
+
+/* sold out: the dish stays, overprinted */
+.g-dish.soldout .g-dish-text,
+.g-dish.soldout .g-dish-photo {
+  opacity: 0.45;
+}
+
+.g-dish.soldout .g-dish-photo {
+  filter: grayscale(0.8);
+}
+
+.g-overprint {
+  margin-top: -16px;
+  position: relative;
+  padding: 4px 10px;
+  border: 1.5px solid var(--ox);
+  border-radius: 4px;
+  background: var(--paper);
+  color: var(--ox);
+  font-size: 0.72rem;
+  font-weight: 640;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  rotate: -6deg;
+}
+
+.g-empty {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  padding: 36px 20px;
+  border-radius: var(--shoulder);
+  text-align: center;
+}
+
+.g-foot {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 30px 12px 20px;
+  font-size: 0.86rem;
+  text-align: center;
+  color: var(--fg-3);
+}
+
+.g-foot .rule {
+  width: 140px;
+  margin-bottom: 14px;
+}
+
+.g-foot .rule::after {
+  background: var(--glass);
+}
+
+.g-foot-name {
+  font-family: var(--display);
+  font-size: 2.2rem;
+  color: var(--gilt-hi);
+  line-height: 1;
+}
+
+.g-foot a {
+  color: var(--fg-2);
+}
+
+/* ---- the cart bar: a paper label with an oxblood seal ---- */
+
+.g-cartbar {
+  position: fixed;
+  left: 50%;
+  bottom: max(14px, env(safe-area-inset-bottom));
+  z-index: 20;
+  translate: -50% 0;
+  width: min(588px, calc(100% - 24px));
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  padding: 8px 18px 8px 8px;
+  border: 1px solid var(--gilt);
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--ink);
+  text-align: left;
+  box-shadow:
+    0 2px 6px rgb(2 10 8 / 0.35),
+    0 24px 40px -18px rgb(2 10 8 / 0.9);
+  animation: bar-rise 0.6s var(--ease);
+}
+
+@keyframes bar-rise {
+  from {
+    translate: -50% 30px;
+    opacity: 0;
+  }
+}
+
+.g-cartbar-seal {
+  width: 50px;
+  animation: seal-bump 0.5s var(--ease);
+}
+
+.g-cartbar-seal b {
+  font-size: 1.05rem;
+  font-weight: 640;
+}
+
+@keyframes seal-bump {
+  from {
+    scale: 0.7;
+    rotate: -30deg;
+  }
+}
+
+.g-cartbar-text {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+
+.g-cartbar-text strong {
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: 1.3rem;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.g-cartbar-text span {
+  color: var(--ink-2);
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+
+.g-cartbar-cta {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 560;
+  color: var(--ox);
+}
+
+/* ---- dish sheet and order sheet ---- */
+
+.sheet.detail {
+  overflow: hidden auto;
+}
+
+.detail-media {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  max-height: 50dvh;
+  width: 100%;
+  overflow: hidden;
+}
+
+.detail-media .dish-photo.empty {
+  font-size: 4rem;
+}
+
+.sheet.detail[open] .detail-media .dish-photo {
+  animation: photo-in 1.1s var(--ease);
+}
+
+@keyframes photo-in {
+  from {
+    scale: 1.08;
+  }
+}
+
+.icon-btn.on-photo {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  background: rgb(12 30 24 / 0.72);
+  border-color: rgb(201 160 80 / 0.5);
+  color: #fff;
+}
+
+.detail-text {
+  display: grid;
+  gap: 10px;
+  padding: 22px 22px max(26px, env(safe-area-inset-bottom));
+}
+
+.detail-cat {
+  margin-top: -4px;
+  color: var(--ink-3);
+  font-size: 0.88rem;
+}
+
+.detail-text h2 {
+  font-family: var(--serif);
+  font-size: 2.1rem;
+  line-height: 1.08;
+}
+
+.detail-text h2 .diet {
+  vertical-align: 7px;
+}
+
+.detail-price {
+  font-size: 1.25rem;
+  font-weight: 560;
+}
+
+.detail-desc {
+  color: var(--ink-2);
+  max-width: 60ch;
+}
+
+.detail-action {
+  display: flex;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.detail-action .btn-ghost {
+  flex: 1;
+  min-height: 52px;
+}
+
+.sheet-lines li {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.sheet-thumb {
+  width: 52px;
+  height: 56px;
+  overflow: hidden;
+  border-radius: 26px 26px 8px 8px;
+  box-shadow: 0 0 0 1px var(--gilt);
+}
+
+.sheet-thumb .dish-photo.empty {
+  font-size: 1.2rem;
+}
+
+.sheet-line-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.sheet-line-text strong {
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: 1.1rem;
+  line-height: 1.25;
+}
+
+.sheet-total {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding-top: 12px;
+  border-top: 3px double var(--gilt);
+  font-weight: 600;
+  font-size: 1.15rem;
+}
+
+.sheet-total span:first-child {
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: 1.35rem;
+}
+
+/* ---- the seal press: placing the order ---- */
+
+.g-press {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgb(6 18 14 / 0.72);
+  animation: fade 0.3s ease-out;
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+
+.g-press-label {
+  position: relative;
+  width: min(320px, 100%);
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 40px 24px 70px;
+  border-radius: var(--arch);
+  text-align: center;
+  box-shadow: var(--lift);
+  animation: label-apply 0.7s var(--ease) both;
+}
+
+.g-press-label::before {
+  content: '';
+  position: absolute;
+  inset: 8px;
+  border: 1px solid var(--gilt);
+  border-radius: inherit;
+}
+
+.g-press-title {
+  font-family: var(--display);
+  font-size: 2.2rem;
+  line-height: 1;
+  color: var(--ox);
+}
+
+.g-press-sub {
+  color: var(--ink-2);
+}
+
+.g-press-seal {
+  position: absolute;
+  bottom: -38px;
+  width: 96px;
+  animation: press 0.75s 0.35s var(--ease) both;
+}
+
+@keyframes press {
+  0% {
+    opacity: 0;
+    transform: scale(2.4) rotate(-40deg);
+  }
+  55% {
+    opacity: 1;
+    transform: scale(0.92) rotate(-8deg);
+  }
+  100% {
+    transform: scale(1) rotate(-10deg);
+  }
+}
+
+@media (min-width: 700px) {
+  .g-hero {
+    padding-top: 40px;
+  }
+  .g-menu {
+    padding-inline: 0;
+  }
+}

@@ -14,11 +14,11 @@ export default function Home() {
           with photos, and their order goes straight to the kitchen board.
         </p>
         <div className="home-links">
-          <Link className="home-link" href="/admin">
+          <Link className="home-link paper" href="/admin">
             <strong>Admin</strong>
             <span>Menu, dish photos, table QR codes, today’s orders and revenue.</span>
           </Link>
-          <Link className="home-link" href="/kitchen">
+          <Link className="home-link paper" href="/kitchen">
             <strong>Kitchen board</strong>
             <span>Live tickets with a chime. Move them from new to cooking to served.</span>
           </Link>
